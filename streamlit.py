@@ -15,11 +15,12 @@ def make_soliton_fig(x, y, z, u, lim, title_str, colorscale="Turbo"):
         data=[
             go.Scatter3d(
                 x=x, y=y, z=z,
-                mode="lines",
-                line=dict(color=u, colorscale=colorscale, width=7),
+                mode="markers",
+                marker=dict(size=5, color=u, colorscale=colorscale, opacity=0.9),
             )
         ]
     )
+
     fig.update_layout(
         template="plotly_dark",
         title=dict(text=title_str, font=dict(size=13), x=0.02, y=0.95),
