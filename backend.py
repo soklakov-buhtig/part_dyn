@@ -14,10 +14,14 @@ from solver import init_wave_velocity, step_mpbi_wave, init_trajectory_state, st
 from postprocessor import extract_filament_ridge, render_static_preview_png
 
 
-def build_initial_previews(r1_fm, r2_fm, m2, n2):
+def build_initial_previews(r1_fm, r2_fm, m2, n2, p1_type="Борромео"):
     """Создаёт статичные PNG-превью начального состояния (t = 0) для Part 1 и Part 2."""
     grid_p = build_domain_grid(r1_fm, N=22, box_scale=1.2)
-    psi_p0 = init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=0.0)
+    psi_p0 = (
+        init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=0.0)
+        if "трилистник" in p1_type
+        else init_borromean_proton_field(grid_p, R0_fm=r1_fm)
+    )
     xp0, yp0, zp0, up0 = extract_filament_ridge(psi_p0, grid_p, threshold=0.35)
 
     grid_e = build_domain_grid(r2_fm, N=22, box_scale=1.6)
@@ -50,7 +54,13 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
 
     if idx == 0 or prev_frame is None:
         grid_p = build_domain_grid(r1_fm, N=N_grid, box_scale=1.3)
-        psi_p = init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=0.0)
+#        psi_p = init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=0.0)
+        psi_p = (
+    init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=0.0)
+    if "трилистник" in p1_type
+    else init_borromean_proton_field(grid_p, R0_fm=r1_fm)
+)
+
         dpsi_p = init_wave_velocity(psi_p, grid_p, omega_sign=1.0)
 
         grid_e = build_domain_grid(r2_fm, N=N_grid, box_scale=1.6)
