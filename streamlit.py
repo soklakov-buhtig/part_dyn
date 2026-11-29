@@ -125,7 +125,63 @@ with st.sidebar:
     frame_idx = st.slider("Момент времени t (шаг)", 0, 79, 35)
     grid_mode = st.radio("Режим сетки", ["Облако (32³ предпросмотр)", "Кластер (128³ / 256³)"])
 
-phase_now = 2.0 * np.pi * (frame_idx / 80.0)
+# ==================== КЭШ КАДРОВ И УПРАВЛЕНИЕ ШАГАМИ ====================
+MAX_STEPS = 80
+config_sig = (scenario, p1_type, r1_fm, m2, n2, r2_fm, r_start, theta_deg, v0_c)
+
+if st.session_state.get("config_sig") != config_sig:
+    st.session_state["config_sig"] = config_sig
+    st.session_state["step_idx"] = 0
+    st.session_state["frame_cache"] = {}
+
+if "step_idx" not in st.session_state:
+    st.session_state["step_idx"] = 0
+if "frame_cache" not in st.session_state:
+    st.session_state["frame_cache"] = {}
+
+
+def get_or_compute_frame(idx: int):
+    cache = st.session_state["frame_cache"]
+    if idx in cache:
+        return cache[idx], True  # (данные кадра, взято_из_кэша=True)
+
+    # Расчёт нового кадра (сюда следующим шагом подключим реальный PDE-шаг solver'а)
+    phase_k = 2.0 * np.pi * (idx / MAX_STEPS)
+    p1_data = sample_trefoil_proton(R0_fm=r1_fm, phase_t=phase_k)
+
+    compress = 1.0 - 0.25 * (idx / MAX_STEPS) if "1s" in scenario else 1.0
+    p2_data = sample_torus_electron(
+        R0_fm=r2_fm * compress, m_tor=m2, n_pol=n2, phase_t=phase_k * 2.0
+    )
+
+    traj_data = compute_coupled_trajectory(
+        scenario, r_start, theta_deg, v0_c, n_steps=MAX_STEPS
+    )
+
+    frame_payload = {"p1": p1_data, "p2": p2_data, "traj": traj_data}
+    cache[idx] = frame_payload
+    return frame_payload, False
+
+
+# Верхняя панель кнопок: "В начало" и "Следующий кадр"
+btn_col1, btn_col2, status_col = st.columns([1.2, 1.4, 3.4])
+with btn_col1:
+    if st.button("⏮ В начало", use_container_width=True):
+        st.session_state["step_idx"] = 0
+with btn_col2:
+    if st.button("⏭ Следующий кадр", type="primary", use_container_width=True):
+        if st.session_state["step_idx"] < MAX_STEPS - 1:
+            st.session_state["step_idx"] += 1
+
+frame_idx = st.session_state["step_idx"]
+frame_data, from_cache = get_or_compute_frame(frame_idx)
+
+with status_col:
+    source_tag = "из кэша" if from_cache else "вычислен сейчас"
+    st.info(
+        f"Кадр **{frame_idx + 1} / {MAX_STEPS}** ({source_tag}) • "
+        f"В кэше сохранено кадров: **{len(st.session_state['frame_cache'])}**"
+    )
 
 # ==================== ВЕРХНЯЯ ЧАСТЬ: PART 1 И PART 2 ====================
 col_p1, col_p2 = st.columns(2, gap="large")
