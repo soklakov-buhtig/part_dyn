@@ -9,7 +9,13 @@ def build_domain_grid(R0_fm, N=24, box_scale=2.2):
     X, Y, Z = np.meshgrid(coords, coords, coords, indexing="ij")
     r_box = np.sqrt(X**2 + Y**2 + Z**2)
     mask = np.exp(-np.maximum(r_box / (0.85 * L_half) - 0.75, 0.0) ** 2 * 6.0)
-    return {"X": X, "Y": Y, "Z": Z, "dx": dx, "L_half": L_half, "mask": mask}
+    return {
+        "X": X, "Y": Y, "Z": Z,
+        "dx": dx, "dV": dx ** 3,
+        "L_half": L_half,
+        "mask": mask, "boundary_mask": mask,
+    }
+
 
 
 def init_trefoil_proton_field(grid, R0_fm=0.841, lobe_amp=0.45, phase_t=0.0):
