@@ -120,7 +120,7 @@ def init_trajectory_state(scenario, r_start_fm, theta_deg, v0_c):
     }
 
 
-def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, dt_traj=1.2, n_sub=8):
+def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, dt_traj=1.2, n_sub=32):
     """Честный шаг интегрирования траекторий из сил взаимодействия полей и короны."""
     _, mu_p = compute_field_observables(psi_p, grid_p)
     _, mu_e = compute_field_observables(psi_e, grid_e)
@@ -139,7 +139,8 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     k_attr = 1.6e6
     r_core_repel = 460.0 if "1s" in scenario else 1.2
     lambda_corona = 3200.0
-    sub_dt = dt_traj / float(n_sub)
+#    sub_dt = dt_traj / float(n_sub)
+    sub_dt = min(compute_relaxation_dt(psi_e), 0.25)
 
     for _ in range(int(n_sub)):
         r_vec = re - rp
