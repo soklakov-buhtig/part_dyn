@@ -1,6 +1,9 @@
 import numpy as np
 import streamlit as st
 import plotly.graph_objects as go
+import io
+import matplotlib.pyplot as plt
+
 
 st.set_page_config(
     page_title="part_dyn — 3D Soliton Trajectory Simulator",
@@ -91,6 +94,23 @@ def make_soliton_fig(x, y, z, u, lim, title_str, colorscale="Turbo"):
     )
     return fig
 
+def render_static_preview_png(x, y, z, u, lim, title_str):
+    fig = plt.figure(figsize=(4.2, 3.0), dpi=120, facecolor="#0e1117")
+    ax = fig.add_subplot(111, projection="3d", facecolor="#0e1117")
+    ax.scatter(x, y, z, c=u, cmap="turbo", s=16, alpha=0.95)
+    ax.plot(x, y, z, color="white", alpha=0.25, linewidth=0.8)
+    ax.set_xlim(-lim, lim)
+    ax.set_ylim(-lim, lim)
+    ax.set_zlim(-lim, lim)
+    ax.set_title(title_str, color="white", fontsize=10, pad=6)
+    ax.tick_params(colors="gray", labelsize=7)
+    ax.xaxis.pane.fill = False
+    ax.yaxis.pane.fill = False
+    ax.zaxis.pane.fill = False
+    buf = io.BytesIO()
+    plt.savefig(buf, format="png", bbox_inches="tight", facecolor="#0e1117")
+    plt.close(fig)
+    return buf.getvalue()
 
 # ==================== ЛЕВАЯ ПАНЕЛЬ УПРАВЛЕНИЯ ====================
 with st.sidebar:
@@ -128,11 +148,23 @@ with st.sidebar:
 # ==================== КЭШ КАДРОВ И УПРАВЛЕНИЕ ШАГАМИ ====================
 MAX_STEPS = 80
 config_sig = (scenario, p1_type, r1_fm, m2, n2, r2_fm, r_start, theta_deg, v0_c)
-
+#---
 if st.session_state.get("config_sig") != config_sig:
     st.session_state["config_sig"] = config_sig
     st.session_state["step_idx"] = 0
     st.session_state["frame_cache"] = {}
+
+    xp0, yp0, zp0, up0 = sample_trefoil_proton(R0_fm=r1_fm, phase_t=0.0)
+    xe0, ye0, ze0, ue0 = sample_torus_electron(R0_fm=r2_fm, m_tor=m2, n_pol=n2, phase_t=0.0)
+    st.session_state["preview_p1_png"] = render_static_preview_png(
+        xp0, yp0, zp0, up0, lim=r1_fm * 1.1, title_str="Preview (t = 0, стационарный каркас)"
+    )
+    st.session_state["preview_p2_png"] = render_static_preview_png(
+        xe0, ye0, ze0, ue0, lim=r2_fm * 1.6, title_str=f"Preview (t = 0, узел ({m2},{n2}))"
+    )
+
+#---
+
 
 if "step_idx" not in st.session_state:
     st.session_state["step_idx"] = 0
