@@ -123,7 +123,10 @@ if frame_idx in cache:
     frame_data = cache[frame_idx]
     from_cache = True
 else:
-    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params)
+    prev_f = cache.get(frame_idx - 1) if frame_idx > 0 else None
+    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params, prev_frame=prev_f)
+
+#    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params)
     cache[frame_idx] = frame_data
     from_cache = False
 
