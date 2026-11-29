@@ -4,7 +4,9 @@ from preprocessor import (
     init_trefoil_proton_field,
     init_torus_lepton_field,
 )
-from solver import step_mpbi_field, compute_coupled_trajectories
+#from solver import step_mpbi_field, compute_coupled_trajectories
+from solver import init_wave_velocity, step_mpbi_wave, compute_coupled_trajectories
+
 from postprocessor import extract_filament_ridge, render_static_preview_png
 
 
@@ -27,8 +29,11 @@ def build_initial_previews(r1_fm, r2_fm, m2, n2):
     return png_p1, png_p2
 
 
-def compute_simulation_step(idx, max_steps, params):
-    """Главный оркестратор одного шага динамики доменов Omega_p, Omega_e и Omega_far."""
+def compute_simulation_step(idx, max_steps, params, prev_frame=None):
+    """
+    Честная непрерывная эволюция: кадр idx продолжает интегрировать 3D-поля
+    (psi_p, psi_e) с состояния prev_frame (кадра idx - 1) без пересоздания с нуля.
+    """
     scenario = params["scenario"]
     r1_fm = params["r1_fm"]
     m2 = params["m2"]
@@ -37,26 +42,44 @@ def compute_simulation_step(idx, max_steps, params):
     r_start = params["r_start"]
     theta_deg = params["theta_deg"]
     v0_c = params["v0_c"]
+    N_grid = 22 if "Облако" in params["grid_mode"] else 48
 
-    phase_k = 2.0 * np.pi * (idx / max_steps)
+    if idx == 0 or prev_frame is None:
+        grid_p = build_domain_grid(r1_fm, N=N_grid, box_scale=1.3)
+        psi_p = init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=0.0)
+        dpsi_p = init_wave_velocity(psi_p, grid_p, omega_sign=1.0)
 
-    # 1. Эволюция домена протона Omega_p
-    grid_p = build_domain_grid(r1_fm, N=20, box_scale=1.2)
-    psi_p = init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=phase_k)
-    psi_p, _ = step_mpbi_field(psi_p, grid_p, n_substeps=2)
+        grid_e = build_domain_grid(r2_fm, N=N_grid, box_scale=1.6)
+        psi_e = init_torus_lepton_field(grid_e, R0_fm=r2_fm, m_tor=m2, n_pol=n2, phase_t=0.0)
+        dpsi_e = init_wave_velocity(psi_e, grid_e, omega_sign=1.0)
+
+        traj_data = compute_coupled_trajectories(
+            scenario, r_start, theta_deg, v0_c, n_steps=max_steps
+        )
+        chi_p, chi_e = 0.0, 0.0
+    else:
+        st_prev = prev_frame["state"]
+        grid_p, psi_p, dpsi_p = st_prev["grid_p"], st_prev["psi_p"], st_prev["dpsi_p"]
+        grid_e, psi_e, dpsi_e = st_prev["grid_e"], st_prev["psi_e"], st_prev["dpsi_e"]
+        traj_data = prev_frame["traj"]
+
+        (rpx, rpy, rpz), (rex, rey, rez) = traj_data
+        dist_pe = float(np.sqrt((rex[idx] - rpx[idx])**2 + (rey[idx] - rpy[idx])**2 + (rez[idx] - rpz[idx])**2))
+        corona_coupling = 1.0 / max(dist_pe, 50.0)
+
+        psi_p, dpsi_p, chi_p = step_mpbi_wave(psi_p, dpsi_p, grid_p, ext_coupling=0.0, n_substeps=5)
+        psi_e, dpsi_e, chi_e = step_mpbi_wave(psi_e, dpsi_e, grid_e, ext_coupling=corona_coupling, n_substeps=5)
+
     p1_data = extract_filament_ridge(psi_p, grid_p, threshold=0.35)
-
-    # 2. Эволюция домена электрона Omega_e
-    compress = 1.0 - 0.25 * (idx / max_steps) if "1s" in scenario else 1.0
-    r2_cur = r2_fm * compress
-    grid_e = build_domain_grid(r2_cur, N=20, box_scale=1.6)
-    psi_e = init_torus_lepton_field(grid_e, R0_fm=r2_cur, m_tor=m2, n_pol=n2, phase_t=phase_k * 2.0)
-    psi_e, _ = step_mpbi_field(psi_e, grid_e, n_substeps=2)
     p2_data = extract_filament_ridge(psi_e, grid_e, threshold=0.35)
 
-    # 3. Взаимная траектория центров масс через дальнее поле короны Omega_far
-    traj_data = compute_coupled_trajectories(
-        scenario, r_start, theta_deg, v0_c, n_steps=max_steps
-    )
-
-    return {"p1": p1_data, "p2": p2_data, "traj": traj_data}
+    return {
+        "p1": p1_data,
+        "p2": p2_data,
+        "traj": traj_data,
+        "chi": (chi_p, chi_e),
+        "state": {
+            "grid_p": grid_p, "psi_p": psi_p, "dpsi_p": dpsi_p,
+            "grid_e": grid_e, "psi_e": psi_e, "dpsi_e": dpsi_e,
+        },
+    }
