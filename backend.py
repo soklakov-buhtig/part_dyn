@@ -42,6 +42,8 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
     Честная непрерывная эволюция: кадр idx продолжает интегрировать 3D-поля
     (psi_p, psi_e) с состояния prev_frame (кадра idx - 1) без пересоздания с нуля.
     """
+    p1_type = params.get("p1_type", "Борромео")
+
     scenario = params["scenario"]
     r1_fm = params["r1_fm"]
     m2 = params["m2"]
