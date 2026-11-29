@@ -1,9 +1,11 @@
 import numpy as np
 from preprocessor import (
     build_domain_grid,
+    init_borromean_proton_field,
     init_trefoil_proton_field,
     init_torus_lepton_field,
 )
+
 #from solver import step_mpbi_field, compute_coupled_trajectories
 #from solver import init_wave_velocity, step_mpbi_wave, compute_coupled_trajectories
 from solver import init_wave_velocity, step_mpbi_wave, init_trajectory_state, step_coupled_trajectories
