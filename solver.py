@@ -2,8 +2,20 @@ import numpy as np
 from constants import DEFAULT_MEDIUM, CHI_BUCKLING_CRIT
 
 
-def step_mpbi_field(psi, grid, medium=None, dt_scale=0.15, n_substeps=3):
-    """Выполняет несколько нелинейных шагов эволюции Максвелла—Плебанского—Борна—Инфельда."""
+def init_wave_velocity(psi, grid, omega_sign=1.0):
+    """Задаёт начальную скорость эволюции поля dpsi/dt для бегущей фазы солитона."""
+    dx = grid["dx"]
+    lap = (
+        np.roll(psi, 1, 0) + np.roll(psi, -1, 0)
+        + np.roll(psi, 1, 1) + np.roll(psi, -1, 1)
+        + np.roll(psi, 1, 2) + np.roll(psi, -1, 2)
+        - 6.0 * psi
+    ) / (dx**2)
+    return 1j * float(omega_sign) * 0.25 * lap
+
+
+def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=6):
+    """Честная волновая эволюция 2-го порядка (leapfrog) в нелинейной среде Борна—Инфельда."""
     if medium is None:
         medium = DEFAULT_MEDIUM
     dx = grid["dx"]
@@ -11,23 +23,30 @@ def step_mpbi_field(psi, grid, medium=None, dt_scale=0.15, n_substeps=3):
     alpha_nl = medium["alpha_nl"]
     beta_nl = medium["beta_nl"]
     eta_visc = medium["eta_visc"]
-    dt = dt_scale * dx
 
-    cur = psi.copy()
+    cur_psi = psi.copy()
+    cur_dpsi = dpsi.copy()
+
     for _ in range(int(n_substeps)):
         lap = (
-            np.roll(cur, 1, 0) + np.roll(cur, -1, 0)
-            + np.roll(cur, 1, 1) + np.roll(cur, -1, 1)
-            + np.roll(cur, 1, 2) + np.roll(cur, -1, 2)
-            - 6.0 * cur
+            np.roll(cur_psi, 1, 0) + np.roll(cur_psi, -1, 0)
+            + np.roll(cur_psi, 1, 1) + np.roll(cur_psi, -1, 1)
+            + np.roll(cur_psi, 1, 2) + np.roll(cur_psi, -1, 2)
+            - 6.0 * cur_psi
         ) / (dx**2)
-        u = np.abs(cur) ** 2
-        sat = 1.0 / np.sqrt(1.0 + beta_nl * u)
-        rhs = 1j * (lap * sat - alpha_nl * u * cur) - eta_visc * (u * cur)
-        cur = (cur + dt * rhs) * mask
 
-    chi_max = float(np.max(np.abs(cur)) / CHI_BUCKLING_CRIT)
-    return cur, chi_max
+        u = np.abs(cur_psi) ** 2
+        sat = 1.0 / np.sqrt(1.0 + beta_nl * u)
+        # Нелинейная восстанавливающая сила среды + связь с короной партнёра
+        accel = lap * sat - alpha_nl * u * cur_psi - float(ext_coupling) * cur_psi
+        max_g = float(np.max(np.abs(accel)))
+        dt = min(0.18 * dx, 0.04 / max(max_g, 1e-8))
+
+        cur_dpsi = (cur_dpsi + dt * (accel - eta_visc * cur_dpsi)) * mask
+        cur_psi = (cur_psi + dt * cur_dpsi) * mask
+
+    chi_max = float(np.max(np.abs(cur_psi)) / CHI_BUCKLING_CRIT)
+    return cur_psi, cur_dpsi, chi_max
 
 
 def compute_coupled_trajectories(scenario, r_start_fm, theta_deg, v0_c, n_steps=80):
