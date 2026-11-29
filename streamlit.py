@@ -220,11 +220,7 @@ col_p1, col_p2 = st.columns(2, gap="large")
 
 with col_p1:
     st.markdown("### Part 1 details — Кубик протона ($\Omega_p$)")
-    xp0, yp0, zp0, up0 = sample_trefoil_proton(R0_fm=r1_fm, phase_t=0.0)
-    st.plotly_chart(
-        make_soliton_fig(xp0, yp0, zp0, up0, lim=r1_fm * 1.1, title_str="Preview (t = 0, стационарный каркас)"),
-        use_container_width=True,
-    )
+    st.image(st.session_state["preview_p1_png"], use_container_width=True)
 
     xpt, ypt, zpt, upt = frame_data["p1"]
     st.plotly_chart(
@@ -234,11 +230,7 @@ with col_p1:
 
 with col_p2:
     st.markdown("### Part 2 details — Кубик электрона ($\Omega_e$)")
-    xe0, ye0, ze0, ue0 = sample_torus_electron(R0_fm=r2_fm, m_tor=m2, n_pol=n2, phase_t=0.0)
-    st.plotly_chart(
-        make_soliton_fig(xe0, ye0, ze0, ue0, lim=r2_fm * 1.6, title_str=f"Preview (t = 0, узел ({m2},{n2}))"),
-        use_container_width=True,
-    )
+    st.image(st.session_state["preview_p2_png"], use_container_width=True)
 
     xet, yet, zet, uet = frame_data["p2"]
     st.plotly_chart(
