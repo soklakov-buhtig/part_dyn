@@ -1,89 +1,22 @@
-
-import io
 import numpy as np
-import matplotlib.pyplot as plt
-
-
-def sample_trefoil_proton(R0_fm=0.841, lobe_amp=0.45, phase_t=0.0, n_pts=240):
-    """Генерирует 3D-координаты и плотность единой трёхлепестковой петли протона."""
-    t = np.linspace(0.0, 2.0 * np.pi, n_pts)
-    R_base = R0_fm * 0.55
-    x = R_base * (np.sin(t + phase_t) + lobe_amp * np.sin(2.0 * (t + phase_t)))
-    y = R_base * (np.cos(t + phase_t) - lobe_amp * np.cos(2.0 * (t + phase_t)))
-    z = R_base * (-np.sin(3.0 * (t + phase_t)))
-    u = 0.65 + 0.35 * np.cos(3.0 * t + 2.0 * phase_t)
-    return x, y, z, u
-
-
-def sample_torus_electron(R0_fm=386.16, m_tor=2, n_pol=5, phase_t=0.0, n_pts=320):
-    """Генерирует 3D-координаты и плотность тороидально-полоидального вихря лептона (m, n)."""
-    phi = np.linspace(0.0, 2.0 * np.pi, n_pts)
-    r_tube = R0_fm * 0.28
-    theta = (n_pol / max(m_tor, 1)) * phi + phase_t
-    x = (R0_fm + r_tube * np.cos(theta)) * np.cos(phi)
-    y = (R0_fm + r_tube * np.cos(theta)) * np.sin(phi)
-    z = r_tube * np.sin(theta)
-    u = 0.60 + 0.40 * np.sin(m_tor * phi + n_pol * theta)
-    return x, y, z, u
-
-
-def compute_coupled_trajectory(scenario, r_start_fm, theta_deg, v0_c, n_steps=80):
-    """Вычисляет траектории центров масс Part 1 (протон) и Part 2 (электрон)."""
-    t = np.linspace(0.0, 1.0, n_steps)
-    th = np.deg2rad(theta_deg)
-
-    rp_x = -0.02 * r_start_fm * np.sin(2.0 * np.pi * t) * np.sin(th)
-    rp_y = -0.02 * r_start_fm * (1.0 - np.cos(2.0 * np.pi * t)) * np.sin(th)
-    rp_z = -0.01 * r_start_fm * t * np.cos(th)
-
-    if "1s" in scenario:
-        r_eq = 529.0
-        r_env = r_eq + (r_start_fm - r_eq) * np.exp(-3.2 * t)
-        azim = 4.5 * np.pi * (t ** 0.85) * (0.5 + v0_c)
-        polar = th * np.exp(-2.8 * t)
-        re_x = r_env * np.sin(polar) * np.cos(azim)
-        re_y = r_env * np.sin(polar) * np.sin(azim)
-        re_z = r_env * np.cos(polar)
-    elif "β-распад" in scenario:
-        r_env = 0.841 + r_start_fm * (t ** 1.45)
-        azim = 3.0 * np.pi * t
-        re_x = 0.18 * r_env * np.cos(azim) * np.sin(th + 0.25)
-        re_y = 0.18 * r_env * np.sin(azim) * np.sin(th + 0.25)
-        re_z = r_env * np.cos(th * 0.2)
-    else:
-        b_imp = max(r_start_fm * np.sin(th), 80.0)
-        s = np.linspace(-1.5, 1.5, n_steps)
-        re_x = b_imp * np.sqrt(1.0 + s ** 2)
-        re_y = r_start_fm * s * (0.6 + v0_c)
-        re_z = 0.35 * b_imp * np.arctan(s)
-
-    return (rp_x, rp_y, rp_z), (re_x, re_y, re_z)
-
-
-def render_static_preview_png(x, y, z, u, lim, title_str):
-    """Рендерит статичную PNG-картинку начального состояния (t = 0) без нагрузки на WebGL."""
-    fig = plt.figure(figsize=(4.2, 3.0), dpi=120, facecolor="#0e1117")
-    ax = fig.add_subplot(111, projection="3d", facecolor="#0e1117")
-    ax.scatter(x, y, z, c=u, cmap="turbo", s=16, alpha=0.95)
-    ax.plot(x, y, z, color="white", alpha=0.25, linewidth=0.8)
-    ax.set_xlim(-lim, lim)
-    ax.set_ylim(-lim, lim)
-    ax.set_zlim(-lim, lim)
-    ax.set_title(title_str, color="white", fontsize=10, pad=6)
-    ax.tick_params(colors="gray", labelsize=7)
-    ax.xaxis.pane.fill = False
-    ax.yaxis.pane.fill = False
-    ax.zaxis.pane.fill = False
-    buf = io.BytesIO()
-    plt.savefig(buf, format="png", bbox_inches="tight", facecolor="#0e1117")
-    plt.close(fig)
-    return buf.getvalue()
+from preprocessor import (
+    build_domain_grid,
+    init_trefoil_proton_field,
+    init_torus_lepton_field,
+)
+from solver import step_mpbi_field, compute_coupled_trajectories
+from postprocessor import extract_filament_ridge, render_static_preview_png
 
 
 def build_initial_previews(r1_fm, r2_fm, m2, n2):
-    """Создаёт пару статичных PNG-превью для Part 1 и Part 2 при смене конфигурации."""
-    xp0, yp0, zp0, up0 = sample_trefoil_proton(R0_fm=r1_fm, phase_t=0.0)
-    xe0, ye0, ze0, ue0 = sample_torus_electron(R0_fm=r2_fm, m_tor=m2, n_pol=n2, phase_t=0.0)
+    """Создаёт статичные PNG-превью начального состояния (t = 0) для Part 1 и Part 2."""
+    grid_p = build_domain_grid(r1_fm, N=22, box_scale=1.2)
+    psi_p0 = init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=0.0)
+    xp0, yp0, zp0, up0 = extract_filament_ridge(psi_p0, grid_p, threshold=0.35)
+
+    grid_e = build_domain_grid(r2_fm, N=22, box_scale=1.6)
+    psi_e0 = init_torus_lepton_field(grid_e, R0_fm=r2_fm, m_tor=m2, n_pol=n2, phase_t=0.0)
+    xe0, ye0, ze0, ue0 = extract_filament_ridge(psi_e0, grid_e, threshold=0.35)
 
     png_p1 = render_static_preview_png(
         xp0, yp0, zp0, up0, lim=r1_fm * 1.1, title_str="Preview (t = 0, стационарный каркас)"
@@ -95,10 +28,7 @@ def build_initial_previews(r1_fm, r2_fm, m2, n2):
 
 
 def compute_simulation_step(idx, max_steps, params):
-    """
-    Главная точка входа расчёта одного шага эволюции (idx).
-    Сюда следующим этапом подключаются реальные 3D-решатели доменов Omega_p, Omega_e и Omega_far.
-    """
+    """Главный оркестратор одного шага динамики доменов Omega_p, Omega_e и Omega_far."""
     scenario = params["scenario"]
     r1_fm = params["r1_fm"]
     m2 = params["m2"]
@@ -109,14 +39,23 @@ def compute_simulation_step(idx, max_steps, params):
     v0_c = params["v0_c"]
 
     phase_k = 2.0 * np.pi * (idx / max_steps)
-    p1_data = sample_trefoil_proton(R0_fm=r1_fm, phase_t=phase_k)
 
+    # 1. Эволюция домена протона Omega_p
+    grid_p = build_domain_grid(r1_fm, N=20, box_scale=1.2)
+    psi_p = init_trefoil_proton_field(grid_p, R0_fm=r1_fm, phase_t=phase_k)
+    psi_p, _ = step_mpbi_field(psi_p, grid_p, n_substeps=2)
+    p1_data = extract_filament_ridge(psi_p, grid_p, threshold=0.35)
+
+    # 2. Эволюция домена электрона Omega_e
     compress = 1.0 - 0.25 * (idx / max_steps) if "1s" in scenario else 1.0
-    p2_data = sample_torus_electron(
-        R0_fm=r2_fm * compress, m_tor=m2, n_pol=n2, phase_t=phase_k * 2.0
-    )
+    r2_cur = r2_fm * compress
+    grid_e = build_domain_grid(r2_cur, N=20, box_scale=1.6)
+    psi_e = init_torus_lepton_field(grid_e, R0_fm=r2_cur, m_tor=m2, n_pol=n2, phase_t=phase_k * 2.0)
+    psi_e, _ = step_mpbi_field(psi_e, grid_e, n_substeps=2)
+    p2_data = extract_filament_ridge(psi_e, grid_e, threshold=0.35)
 
-    traj_data = compute_coupled_trajectory(
+    # 3. Взаимная траектория центров масс через дальнее поле короны Omega_far
+    traj_data = compute_coupled_trajectories(
         scenario, r_start, theta_deg, v0_c, n_steps=max_steps
     )
 
