@@ -57,7 +57,9 @@ def generate_corona_field_lines(center_p, axis_p=None, r_max_fm=1600.0, n_loops=
         axis_p = np.array([0.0, 0.0, 1.0])
     axis_p = axis_p / max(float(np.linalg.norm(axis_p)), 1e-8)
 
-    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p) < 0.9 else np.array([0.0, 1.0, 0.0])
+#    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p) < 0.9 else np.array([0.0, 1.0, 0.0])
+    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+
     e1 = np.cross(axis_p, ref)
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(axis_p, e1)
