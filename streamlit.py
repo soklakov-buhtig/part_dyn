@@ -162,24 +162,23 @@ with col_traj:
     st.markdown("### Trajectory — Взаимное движение и дальняя магнитная корона ($\Omega_{\mathrm{far}}$)")
     (rpx, rpy, rpz), (rex, rey, rez) = frame_data["traj"]
 
-    lim_t = float(max(np.max(np.abs(rex)), np.max(np.abs(rey)), np.max(np.abs(rez)), 600.0)) * 1.15
+    lim_t = float(max(np.max(np.abs(rex)), np.max(np.abs(rey)), np.max(np.abs(rez)), 950.0)) * 1.18
     ax_len = lim_t * 0.45
 
     fig_traj = go.Figure()
-    fig_traj.add_trace(go.Scatter3d(x=[0, ax_len], y=[0, 0], z=[0, 0], mode="lines", line=dict(color="red", width=6), name="Ось X"))
-    fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, ax_len], z=[0, 0], mode="lines", line=dict(color="green", width=6), name="Ось Y"))
-    fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, 0], z=[0, ax_len], mode="lines", line=dict(color="blue", width=6), name="Магнитная ось Z"))
+    fig_traj.add_trace(go.Scatter3d(x=[0, ax_len], y=, z=, mode="lines", line=dict(color="red", width=6), name="Ось X"))
+    fig_traj.add_trace(go.Scatter3d(x=, y=[0, ax_len], z=, mode="lines", line=dict(color="green", width=6), name="Ось Y"))
+    fig_traj.add_trace(go.Scatter3d(x=, y=, z=[0, ax_len], mode="lines", line=dict(color="blue", width=6), name="Магнитная ось Z"))
 
-##
-    # Отрисовка пучка замкнутых силовых линий магнитной короны протона
+    # Отрисовка трёхуровневой замкнутой магнитной короны протона
     p_cur = np.array([rpx[frame_idx], rpy[frame_idx], rpz[frame_idx]])
-    corona_loops = generate_corona_field_lines(p_cur, r_max_fm=lim_t * 0.78, n_loops=14)
-    for l_idx, (lx, ly, lz) in enumerate(corona_loops):
+    corona_loops = generate_corona_field_lines(p_cur, r_max_fm=lim_t * 0.85, n_loops=16)
+    for l_idx, (lx, ly, lz, l_col, l_w) in enumerate(corona_loops):
         fig_traj.add_trace(
             go.Scatter3d(
                 x=lx, y=ly, z=lz,
                 mode="lines",
-                line=dict(color="rgba(138, 75, 255, 0.32)", width=3),
+                line=dict(color=l_col, width=l_w),
                 name="Магнитная корона протона" if l_idx == 0 else None,
                 showlegend=(l_idx == 0),
             )
