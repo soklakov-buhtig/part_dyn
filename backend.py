@@ -55,22 +55,31 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
         psi_e = init_torus_lepton_field(grid_e, R0_fm=r2_fm, m_tor=m2, n_pol=n2, phase_t=0.0)
         dpsi_e = init_wave_velocity(psi_e, grid_e, omega_sign=1.0)
 
-        traj_data = compute_coupled_trajectories(
-            scenario, r_start, theta_deg, v0_c, n_steps=max_steps
-        )
+        traj_state = init_trajectory_state(scenario, r_start, theta_deg, v0_c)
         chi_p, chi_e = 0.0, 0.0
     else:
         st_prev = prev_frame["state"]
         grid_p, psi_p, dpsi_p = st_prev["grid_p"], st_prev["psi_p"], st_prev["dpsi_p"]
         grid_e, psi_e, dpsi_e = st_prev["grid_e"], st_prev["psi_e"], st_prev["dpsi_e"]
-        traj_data = prev_frame["traj"]
 
-        (rpx, rpy, rpz), (rex, rey, rez) = traj_data
-        dist_pe = float(np.sqrt((rex[idx] - rpx[idx])**2 + (rey[idx] - rpy[idx])**2 + (rez[idx] - rpz[idx])**2))
+        rp_last = prev_frame["traj_state"]["rp"][-1]
+        re_last = prev_frame["traj_state"]["re"][-1]
+        dist_pe = float(np.linalg.norm(re_last - rp_last))
         corona_coupling = 1.0 / max(dist_pe, 50.0)
 
         psi_p, dpsi_p, chi_p = step_mpbi_wave(psi_p, dpsi_p, grid_p, ext_coupling=0.0, n_substeps=5)
         psi_e, dpsi_e, chi_e = step_mpbi_wave(psi_e, dpsi_e, grid_e, ext_coupling=corona_coupling, n_substeps=5)
+
+        traj_state = step_coupled_trajectories(
+            prev_frame["traj_state"], psi_p, grid_p, psi_e, grid_e, scenario
+        )
+
+    rp_arr = np.array(traj_state["rp"])
+    re_arr = np.array(traj_state["re"])
+    traj_data = (
+        (rp_arr[:, 0], rp_arr[:, 1], rp_arr[:, 2]),
+        (re_arr[:, 0], re_arr[:, 1], re_arr[:, 2]),
+    )
 
     p1_data = extract_filament_ridge(psi_p, grid_p, threshold=0.35)
     p2_data = extract_filament_ridge(psi_e, grid_e, threshold=0.35)
@@ -79,6 +88,7 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
         "p1": p1_data,
         "p2": p2_data,
         "traj": traj_data,
+        "traj_state": traj_state,
         "chi": (chi_p, chi_e),
         "state": {
             "grid_p": grid_p, "psi_p": psi_p, "dpsi_p": dpsi_p,
