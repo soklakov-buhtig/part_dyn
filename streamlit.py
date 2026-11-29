@@ -170,6 +170,23 @@ with col_traj:
     fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, ax_len], z=[0, 0], mode="lines", line=dict(color="green", width=6), name="Ось Y"))
     fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, 0], z=[0, ax_len], mode="lines", line=dict(color="blue", width=6), name="Магнитная ось Z"))
 
+##
+    # Отрисовка пучка замкнутых силовых линий магнитной короны протона
+    p_cur = np.array([rpx[frame_idx], rpy[frame_idx], rpz[frame_idx]])
+    corona_loops = generate_corona_field_lines(p_cur, r_max_fm=lim_t * 0.78, n_loops=14)
+    for l_idx, (lx, ly, lz) in enumerate(corona_loops):
+        fig_traj.add_trace(
+            go.Scatter3d(
+                x=lx, y=ly, z=lz,
+                mode="lines",
+                line=dict(color="rgba(138, 75, 255, 0.32)", width=3),
+                name="Магнитная корона протона" if l_idx == 0 else None,
+                showlegend=(l_idx == 0),
+            )
+        )
+
+##
+
     fig_traj.add_trace(
         go.Scatter3d(
             x=rpx[: frame_idx + 1], y=rpy[: frame_idx + 1], z=rpz[: frame_idx + 1],
