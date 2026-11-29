@@ -153,11 +153,14 @@ with col_traj:
 
     lim_t = float(max(np.max(np.abs(rex)), np.max(np.abs(rey)), np.max(np.abs(rez)), 600.0)) * 1.15
     ax_len = lim_t * 0.45
+#---
 
+
+#---
     fig_traj = go.Figure()
-    fig_traj.add_trace(go.Scatter3d(x=[0, ax_len], y=, z=, mode="lines", line=dict(color="red", width=6), name="Ось X"))
-    fig_traj.add_trace(go.Scatter3d(x=, y=[0, ax_len], z=, mode="lines", line=dict(color="green", width=6), name="Ось Y"))
-    fig_traj.add_trace(go.Scatter3d(x=, y=, z=[0, ax_len], mode="lines", line=dict(color="blue", width=6), name="Магнитная ось Z"))
+    fig_traj.add_trace(go.Scatter3d(x=[0, ax_len], y=[0, 0], z=[0, 0], mode="lines", line=dict(color="red", width=6), name="Ось X"))
+    fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, ax_len], z=[0, 0], mode="lines", line=dict(color="green", width=6), name="Ось Y"))
+    fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, 0], z=[0, ax_len], mode="lines", line=dict(color="blue", width=6), name="Магнитная ось Z"))
 
     fig_traj.add_trace(
         go.Scatter3d(
