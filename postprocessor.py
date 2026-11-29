@@ -48,37 +48,40 @@ def render_static_preview_png(x, y, z, u, lim, title_str):
     plt.close(fig)
     return buf.getvalue()
 
-def generate_corona_field_lines(center_p, axis_p=None, r_max_fm=2200.0, n_loops=14, n_pts=70):
+def generate_corona_field_lines(center_p, axis_p=None, r_max_fm=1600.0, n_loops=18, n_pts=96):
     """
     Генерирует 3D-пучок замкнутых вихревых силовых петель магнитной короны протона
-    (аналог тёмно-фиолетовых дуг короны из ленточного рендера).
+    с полярным жгутом и трёхлепестковой (ppm) азимутальной модуляцией.
     """
     if axis_p is None:
         axis_p = np.array([0.0, 0.0, 1.0])
     axis_p = axis_p / max(float(np.linalg.norm(axis_p)), 1e-8)
 
-    # Ортонормированный базис (e1, e2, axis_p)
-    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p) < 0.9 else np.array([0.0, 1.0, 0.0])
     e1 = np.cross(axis_p, ref)
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(axis_p, e1)
 
     loops = []
-    theta = np.linspace(0.06, np.pi - 0.06, int(n_pts))
-    # Два пояса петель: внутренний плотный и внешний протяжённый (как в ленточной короне)
-    radii_shells = [r_max_fm * 0.42, r_max_fm * 0.88]
+    theta = np.linspace(0.03, np.pi - 0.03, int(n_pts))
+    # Три вложенных пояса короны: плотный внутренний жгут, средний и внешний лепестковый
+    shells = [
+        (r_max_fm * 0.28, max(8, n_loops // 2), "rgba(180, 95, 255, 0.52)", 3.5),
+        (r_max_fm * 0.58, n_loops, "rgba(130, 65, 245, 0.34)", 2.8),
+        (r_max_fm * 0.92, n_loops, "rgba(85, 45, 210, 0.20)", 2.2),
+    ]
 
-    for s_idx, r_shell in enumerate(radii_shells):
-        count = n_loops if s_idx == 1 else max(8, n_loops // 2)
+    for s_idx, (r_shell, count, color_rgba, width_px) in enumerate(shells):
         for k in range(count):
-            phi = 2.0 * np.pi * (k / count) + 0.35 * s_idx
-            # Лёгкая азимутальная закрутка потока (спиральность короны)
-            twist = phi + 0.55 * np.cos(theta)
-            r_curve = r_shell * (np.sin(theta) ** 2)
+            phi = 2.0 * np.pi * (k / count) + 0.42 * s_idx
+            # Трёхлепестковая модуляция (отпечаток ppm-трилистника ядра) + спиральная закрутка
+            lobe_mod = 1.0 + 0.18 * np.cos(3.0 * phi)
+            twist = phi + (0.85 - 0.2 * s_idx) * np.cos(theta)
+            r_curve = r_shell * lobe_mod * (np.sin(theta) ** 2.2)
 
             local_x = r_curve * np.sin(theta) * np.cos(twist)
             local_y = r_curve * np.sin(theta) * np.sin(twist)
-            local_z = r_curve * np.cos(theta)
+            local_z = r_shell * (0.95 + 0.12 * np.cos(3.0 * phi)) * np.cos(theta)
 
             pts = (
                 center_p[None, :]
@@ -86,6 +89,6 @@ def generate_corona_field_lines(center_p, axis_p=None, r_max_fm=2200.0, n_loops=
                 + local_y[:, None] * e2[None, :]
                 + local_z[:, None] * axis_p[None, :]
             )
-            loops.append((pts[:, 0], pts[:, 1], pts[:, 2]))
+            loops.append((pts[:, 0], pts[:, 1], pts[:, 2], color_rgba, width_px))
 
     return loops
