@@ -1,6 +1,17 @@
 import numpy as np
 from constants import DEFAULT_MEDIUM, CHI_BUCKLING_CRIT
 
+def compute_relaxation_dt(psi, medium=None):
+    """Вычисляет dt = 0.5 * tau_rel из текущей плотности поля и вязкости среды."""
+    if medium is None:
+        medium = DEFAULT_MEDIUM
+    eta = float(medium["eta_visc"])
+    beta = float(medium["beta_nl"])
+    u_char = max(float(np.mean(np.abs(psi) ** 2)), 1e-4)
+    # Эффективный модуль сдвига пропорционален плотности энергии с насыщением Борна-Инфельда
+    shear_mod = u_char / np.sqrt(1.0 + beta * u_char)
+    tau_rel = eta / max(shear_mod, 1e-6)
+    return 0.5 * tau_rel
 
 def init_wave_velocity(psi, grid, omega_sign=1.0):
     """Задаёт начальную скорость эволюции поля dpsi/dt для бегущей фазы солитона."""
