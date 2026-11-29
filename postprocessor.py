@@ -48,25 +48,22 @@ def render_static_preview_png(x, y, z, u, lim, title_str):
     plt.close(fig)
     return buf.getvalue()
 
-def generate_corona_field_lines(center_p, axis_p=None, r_max_fm=1600.0, n_loops=18, n_pts=96):
+def generate_corona_field_lines(center_p, pos_e=None, axis_p=None, r_max_fm=1600.0, n_loops=18, n_pts=96):
     """
     Генерирует 3D-пучок замкнутых вихревых силовых петель магнитной короны протона
-    с полярным жгутом и трёхлепестковой (ppm) азимутальной модуляцией.
+    с учётом обратной деформации (магнитного захвата и обволакивания) от поля электрона pos_e.
     """
     if axis_p is None:
         axis_p = np.array([0.0, 0.0, 1.0])
     axis_p = axis_p / max(float(np.linalg.norm(axis_p)), 1e-8)
 
-#    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p) < 0.9 else np.array([0.0, 1.0, 0.0])
-    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
-
+    ref = np.array([1.0, 0.0, 0.0]) if abs(axis_p) < 0.9 else np.array([0.0, 1.0, 0.0])
     e1 = np.cross(axis_p, ref)
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(axis_p, e1)
 
     loops = []
     theta = np.linspace(0.03, np.pi - 0.03, int(n_pts))
-    # Три вложенных пояса короны: плотный внутренний жгут, средний и внешний лепестковый
     shells = [
         (r_max_fm * 0.28, max(8, n_loops // 2), "rgba(180, 95, 255, 0.52)", 3.5),
         (r_max_fm * 0.58, n_loops, "rgba(130, 65, 245, 0.34)", 2.8),
@@ -76,7 +73,6 @@ def generate_corona_field_lines(center_p, axis_p=None, r_max_fm=1600.0, n_loops=
     for s_idx, (r_shell, count, color_rgba, width_px) in enumerate(shells):
         for k in range(count):
             phi = 2.0 * np.pi * (k / count) + 0.42 * s_idx
-            # Трёхлепестковая модуляция (отпечаток ppm-трилистника ядра) + спиральная закрутка
             lobe_mod = 1.0 + 0.18 * np.cos(3.0 * phi)
             twist = phi + (0.85 - 0.2 * s_idx) * np.cos(theta)
             r_curve = r_shell * lobe_mod * (np.sin(theta) ** 2.2)
@@ -91,6 +87,18 @@ def generate_corona_field_lines(center_p, axis_p=None, r_max_fm=1600.0, n_loops=
                 + local_y[:, None] * e2[None, :]
                 + local_z[:, None] * axis_p[None, :]
             )
+
+            # Учёт влияния электрона: втягивание и вихревое обволакивание ближайших петель короны
+            if pos_e is not None:
+                diff = pos_e[None, :] - pts
+                dist_e = np.linalg.norm(diff, axis=1, keepdims=True)
+                # Радиус влияния электрона порядка его комптоновского масштаба (~450 фм)
+                r_inf = 480.0
+                weight = np.exp(-0.5 * (dist_e / r_inf) ** 2) * (np.sin(theta)[:, None] ** 0.7)
+                # Вихревая закрутка линии короны вокруг оси электрона
+                swirl = np.cross(axis_p[None, :], diff)
+                pts = pts + 0.52 * weight * diff + 0.28 * weight * swirl
+
             loops.append((pts[:, 0], pts[:, 1], pts[:, 2], color_rgba, width_px))
 
     return loops
