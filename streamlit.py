@@ -194,9 +194,9 @@ with col_p1:
         use_container_width=True,
     )
 
-    xpt, ypt, zpt, upt = sample_trefoil_proton(R0_fm=r1_fm, phase_t=phase_now)
+    xpt, ypt, zpt, upt = frame_data["p1"]
     st.plotly_chart(
-        make_soliton_fig(xpt, ypt, zpt, upt, lim=r1_fm * 1.1, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/80)"),
+        make_soliton_fig(xpt, ypt, zpt, upt, lim=r1_fm * 1.1, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/{MAX_STEPS})"),
         use_container_width=True,
     )
 
@@ -208,11 +208,9 @@ with col_p2:
         use_container_width=True,
     )
 
-    # Легкое сжатие и прецессия кубика электрона при сближении
-    compress = 1.0 - 0.25 * (frame_idx / 80.0) if "1s" in scenario else 1.0
-    xet, yet, zet, uet = sample_torus_electron(R0_fm=r2_fm * compress, m_tor=m2, n_pol=n2, phase_t=phase_now * 2.0)
+    xet, yet, zet, uet = frame_data["p2"]
     st.plotly_chart(
-        make_soliton_fig(xet, yet, zet, uet, lim=r2_fm * 1.6, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/80)"),
+        make_soliton_fig(xet, yet, zet, uet, lim=r2_fm * 1.6, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/{MAX_STEPS})"),
         use_container_width=True,
     )
 
@@ -220,18 +218,16 @@ with col_p2:
 _, col_traj, _ = st.columns([0.12, 0.76, 0.12])
 with col_traj:
     st.markdown("### Trajectory — Взаимное движение и дальняя магнитная корона ($\Omega_{\mathrm{far}}$)")
-    (rpx, rpy, rpz), (rex, rey, rez) = compute_coupled_trajectory(scenario, r_start, theta_deg, v0_c, n_steps=80)
+    (rpx, rpy, rpz), (rex, rey, rez) = frame_data["traj"]
 
     lim_t = float(max(np.max(np.abs(rex)), np.max(np.abs(rey)), np.max(np.abs(rez)), 600.0)) * 1.15
     ax_len = lim_t * 0.45
 
     fig_traj = go.Figure()
-    # Оси координат в центре протона (красная X, зелёная Y, синяя Z — как на эскизе)
     fig_traj.add_trace(go.Scatter3d(x=[0, ax_len], y=[0, 0], z=[0, 0], mode="lines", line=dict(color="red", width=6), name="Ось X"))
     fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, ax_len], z=[0, 0], mode="lines", line=dict(color="green", width=6), name="Ось Y"))
     fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, 0], z=[0, ax_len], mode="lines", line=dict(color="blue", width=6), name="Магнитная ось Z"))
 
-    # Траектория центра масс Part 1 (протон) и Part 2 (электрон)
     fig_traj.add_trace(
         go.Scatter3d(
             x=rpx[: frame_idx + 1], y=rpy[: frame_idx + 1], z=rpz[: frame_idx + 1],
@@ -263,4 +259,3 @@ with col_traj:
         ),
     )
     st.plotly_chart(fig_traj, use_container_width=True)
-
