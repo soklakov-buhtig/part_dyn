@@ -2,6 +2,8 @@ import numpy as np
 import streamlit as st
 import plotly.graph_objects as go
 from backend import build_initial_previews, compute_simulation_step
+from postprocessor import generate_corona_field_lines
+
 
 st.set_page_config(
     page_title="part_dyn — 3D Soliton Trajectory Simulator",
