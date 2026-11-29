@@ -68,57 +68,7 @@ with st.sidebar:
     grid_mode = st.radio("Режим сетки", ["Облако (32³ предпросмотр)", "Кластер (128³ / 256³)"])
 
 # ==================== КЭШ КАДРОВ И УПРАВЛЕНИЕ ШАГАМИ ====================
-# ==================== СТАТИЧНЫЕ ПРЕВЬЮ (t = 0) ====================
-prev_col1, prev_col2 = st.columns(2, gap="large")
-with prev_col1:
-    st.markdown("### Part 1 details — Кубик протона ($\Omega_p$)")
-    st.image(st.session_state["preview_p1_png"], use_container_width=True)
-with prev_col2:
-    st.markdown("### Part 2 details — Кубик электрона ($\Omega_e$)")
-    st.image(st.session_state["preview_p2_png"], use_container_width=True)
-# ==================== ПАНЕЛЬ УПРАВЛЕНИЯ КАДРАМИ ====================
-btn_col1, btn_col2, status_col = st.columns([1.2, 1.4, 3.4])
-with btn_col1:
-    if st.button("⏮ В начало", use_container_width=True):
-        st.session_state["step_idx"] = 0
-with btn_col2:
-    if st.button("⏭ Следующий кадр", type="primary", use_container_width=True):
-        if st.session_state["step_idx"] < MAX_STEPS - 1:
-            st.session_state["step_idx"] += 1
-
-frame_idx = st.session_state["step_idx"]
-cache = st.session_state["frame_cache"]
-if frame_idx in cache:
-    frame_data = cache[frame_idx]
-    from_cache = True
-else:
-    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params)
-    cache[frame_idx] = frame_data
-    from_cache = False
-
-with status_col:
-    source_tag = "из кэша" if from_cache else "вычислен сейчас"
-    st.info(
-        f"Кадр **{frame_idx + 1} / {MAX_STEPS}** ({source_tag}) • "
-        f"В кэше сохранено кадров: **{len(cache)}**"
-    )
-# ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
-col_p1, col_p2 = st.columns(2, gap="large")
-with col_p1:
-    xpt, ypt, zpt, upt = frame_data["p1"]
-    st.plotly_chart(
-        make_soliton_fig(xpt, ypt, zpt, upt, lim=r1_fm * 1.1, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/{MAX_STEPS})"),
-        use_container_width=True,
-        key="p1_dyn_chart",
-    )
-with col_p2:
-    xet, yet, zet, uet = frame_data["p2"]
-    st.plotly_chart(
-        make_soliton_fig(xet, yet, zet, uet, lim=r2_fm * 1.6, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/{MAX_STEPS})"),
-        use_container_width=True,
-        key="p2_dyn_chart",
-    )
-
+# ==================== КЭШ КАДРОВ И УПРАВЛЕНИЕ ШАГАМИ ====================
 MAX_STEPS = 80
 params = {
     "scenario": scenario,
@@ -147,6 +97,16 @@ if "step_idx" not in st.session_state:
 if "frame_cache" not in st.session_state:
     st.session_state["frame_cache"] = {}
 
+# ==================== СТАТИЧНЫЕ ПРЕВЬЮ (t = 0) ====================
+prev_col1, prev_col2 = st.columns(2, gap="large")
+with prev_col1:
+    st.markdown("### Part 1 details — Кубик протона ($\Omega_p$)")
+    st.image(st.session_state["preview_p1_png"], use_container_width=True)
+with prev_col2:
+    st.markdown("### Part 2 details — Кубик электрона ($\Omega_e$)")
+    st.image(st.session_state["preview_p2_png"], use_container_width=True)
+
+# ==================== ПАНЕЛЬ УПРАВЛЕНИЯ КАДРАМИ ====================
 btn_col1, btn_col2, status_col = st.columns([1.2, 1.4, 3.4])
 with btn_col1:
     if st.button("⏮ В начало", use_container_width=True):
@@ -173,22 +133,16 @@ with status_col:
         f"В кэше сохранено кадров: **{len(cache)}**"
     )
 
-# ==================== ВЕРХНЯЯ ЧАСТЬ: PART 1 И PART 2 ====================
+# ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
 col_p1, col_p2 = st.columns(2, gap="large")
-
 with col_p1:
-    st.markdown("### Part 1 details — Кубик протона ($\Omega_p$)")
-    st.image(st.session_state["preview_p1_png"], use_container_width=True)
     xpt, ypt, zpt, upt = frame_data["p1"]
     st.plotly_chart(
         make_soliton_fig(xpt, ypt, zpt, upt, lim=r1_fm * 1.1, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/{MAX_STEPS})"),
         use_container_width=True,
         key="p1_dyn_chart",
     )
-
 with col_p2:
-    st.markdown("### Part 2 details — Кубик электрона ($\Omega_e$)")
-    st.image(st.session_state["preview_p2_png"], use_container_width=True)
     xet, yet, zet, uet = frame_data["p2"]
     st.plotly_chart(
         make_soliton_fig(xet, yet, zet, uet, lim=r2_fm * 1.6, title_str=f"Dynamic view in time (шаг {frame_idx + 1}/{MAX_STEPS})"),
@@ -204,10 +158,7 @@ with col_traj:
 
     lim_t = float(max(np.max(np.abs(rex)), np.max(np.abs(rey)), np.max(np.abs(rez)), 600.0)) * 1.15
     ax_len = lim_t * 0.45
-#---
 
-
-#---
     fig_traj = go.Figure()
     fig_traj.add_trace(go.Scatter3d(x=[0, ax_len], y=[0, 0], z=[0, 0], mode="lines", line=dict(color="red", width=6), name="Ось X"))
     fig_traj.add_trace(go.Scatter3d(x=[0, 0], y=[0, ax_len], z=[0, 0], mode="lines", line=dict(color="green", width=6), name="Ось Y"))
