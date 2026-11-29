@@ -27,39 +27,32 @@ def init_wave_velocity(psi, grid, omega_sign=1.0):
     return 1j * float(omega_sign) * 0.25 * lap
 
 
-def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=6):
-    """Честная волновая эволюция 2-го порядка (leapfrog) в нелинейной среде Борна—Инфельда."""
+def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=5):
+    """Честная волновая эволюция 2-го порядка (leapfrog) по функционалу E1+E2+E3+E4."""
     if medium is None:
         medium = DEFAULT_MEDIUM
     dx = grid["dx"]
     mask = grid["mask"]
-    alpha_nl = medium["alpha_nl"]
-    beta_nl = medium["beta_nl"]
-    eta_visc = medium["eta_visc"]
+    eta_visc = float(medium["eta_visc"])
 
     cur_psi = psi.copy()
     cur_dpsi = dpsi.copy()
+    chi_max = 0.0
 
     for _ in range(int(n_substeps)):
-        lap = (
-            np.roll(cur_psi, 1, 0) + np.roll(cur_psi, -1, 0)
-            + np.roll(cur_psi, 1, 1) + np.roll(cur_psi, -1, 1)
-            + np.roll(cur_psi, 1, 2) + np.roll(cur_psi, -1, 2)
-            - 6.0 * cur_psi
-        ) / (dx**2)
+        energies, dE_dpsi = evaluate_energy_and_gradient(cur_psi, grid, medium, use_mask=True)
+        chi_max = energies["chi_max"]
 
-        u = np.abs(cur_psi) ** 2
-        sat = 1.0 / np.sqrt(1.0 + beta_nl * u)
-        # Нелинейная восстанавливающая сила среды + связь с короной партнёра
-        accel = lap * sat - alpha_nl * u * cur_psi - float(ext_coupling) * cur_psi
+        # Вариационное ускорение среды + внешняя связь с короной партнёра
+        accel = -dE_dpsi - float(ext_coupling) * cur_psi
         max_g = float(np.max(np.abs(accel)))
-        dt = min(0.18 * dx, 0.04 / max(max_g, 1e-8))
+        dt = min(0.15 * dx, 0.03 / max(max_g, 1e-8))
 
         cur_dpsi = (cur_dpsi + dt * (accel - eta_visc * cur_dpsi)) * mask
         cur_psi = (cur_psi + dt * cur_dpsi) * mask
 
-    chi_max = float(np.max(np.abs(cur_psi)) / CHI_BUCKLING_CRIT)
     return cur_psi, cur_dpsi, chi_max
+
 
 
 def compute_field_observables(psi, grid):
