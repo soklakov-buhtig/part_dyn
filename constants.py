@@ -14,3 +14,6 @@ DEFAULT_MEDIUM = {
     "delta_pack": 26.2248,
 }
 
+HBAR_C_MEV_FM = 197.3269804
+R_CORE_VAC_FM = 0.841
+L_VAC_FM = 1.0
