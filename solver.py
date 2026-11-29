@@ -1,5 +1,7 @@
 import numpy as np
 from constants import DEFAULT_MEDIUM, CHI_BUCKLING_CRIT
+from matrix_assembly import evaluate_energy_and_gradient
+
 
 def compute_relaxation_dt(psi, medium=None):
     """Вычисляет dt = 0.5 * tau_rel из текущей плотности поля и вязкости среды."""
