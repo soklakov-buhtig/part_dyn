@@ -17,6 +17,34 @@ def build_domain_grid(R0_fm, N=24, box_scale=2.2):
     }
 
 
+def _single_elliptic_torus(X, Y, Z, R_maj, R_min, sigma, m_tor, n_pol, phase_offset=0.0):
+    phi = np.arctan2(Y, X)
+    r_ell = (R_maj * R_min) / np.sqrt((R_min * np.cos(phi)) ** 2 + (R_maj * np.sin(phi)) ** 2 + 1e-12)
+    rho = np.sqrt(X ** 2 + Y ** 2)
+    d_core = np.sqrt((rho - r_ell) ** 2 + Z ** 2)
+    theta = np.arctan2(Z, rho - r_ell)
+    amp = np.exp(-0.5 * (d_core / max(sigma, 1e-4)) ** 2)
+    return amp * np.exp(1j * (float(m_tor) * phi + float(n_pol) * theta + float(phase_offset)))
+
+
+def init_borromean_proton_field(grid, R0_fm=0.841, aspect=1.22, signs=(1, 1, -1)):
+    """Инициализирует 3D-поле протона из трёх взаимно ортогональных эллиптических торов Борромео (ppm)."""
+    X, Y, Z, mask = grid["X"], grid["Y"], grid["Z"], grid["mask"]
+    R_base = float(R0_fm) * 0.65
+    R_maj = R_base * float(aspect)
+    R_min = R_base / float(aspect)
+    sigma = float(R0_fm) * 0.22
+
+    s1, s2, s3 = signs
+    psi_xy = _single_elliptic_torus(X, Y, Z, R_maj, R_min, sigma, s1, s1, 0.0)
+    psi_yz = _single_elliptic_torus(Y, Z, X, R_maj, R_min, sigma, s2, s2, 2.0 * np.pi / 3.0)
+    psi_zx = _single_elliptic_torus(Z, X, Y, R_maj, R_min, sigma, s3, s3, 4.0 * np.pi / 3.0)
+
+    psi = (psi_xy + psi_yz + psi_zx) * mask
+    m_amp = float(np.max(np.abs(psi)))
+    if m_amp > 0:
+        psi = psi / m_amp
+    return psi.astype(np.complex128)
 
 def init_trefoil_proton_field(grid, R0_fm=0.841, lobe_amp=0.45, phase_t=0.0):
     """Инициализирует 3D-поле единого трёхлепесткового протона (ppm)."""
