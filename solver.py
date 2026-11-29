@@ -49,35 +49,122 @@ def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=6)
     return cur_psi, cur_dpsi, chi_max
 
 
-def compute_coupled_trajectories(scenario, r_start_fm, theta_deg, v0_c, n_steps=80):
-    """Интегрирует взаимные траектории центров масс Part 1 (протон) и Part 2 (электрон)."""
-    t = np.linspace(0.0, 1.0, int(n_steps))
-    th = np.deg2rad(theta_deg)
+def compute_field_observables(psi, grid):
+    """Вычисляет интегральную плотность и магнитно-вихревой дипольный момент из 3D-поля."""
+    X, Y, Z, dx = grid["X"], grid["Y"], grid["Z"], grid["dx"]
+    u = np.abs(psi) ** 2
+    norm = float(np.sum(u)) * (dx ** 3)
+    if norm <= 1e-12:
+        return 1.0, np.array([0.0, 0.0, 1.0])
 
-    rp_x = -0.02 * r_start_fm * np.sin(2.0 * np.pi * t) * np.sin(th)
-    rp_y = -0.02 * r_start_fm * (1.0 - np.cos(2.0 * np.pi * t)) * np.sin(th)
-    rp_z = -0.01 * r_start_fm * t * np.cos(th)
+    # Плотность фазового тока J = Im(psi* grad(psi))
+    gx = (np.roll(psi, -1, 0) - np.roll(psi, 1, 0)) / (2.0 * dx)
+    gy = (np.roll(psi, -1, 1) - np.roll(psi, 1, 1)) / (2.0 * dx)
+    gz = (np.roll(psi, -1, 2) - np.roll(psi, 1, 2)) / (2.0 * dx)
 
-    if "1s" in scenario:
-        r_eq = 529.0
-        r_env = r_eq + (r_start_fm - r_eq) * np.exp(-3.2 * t)
-        azim = 4.5 * np.pi * (t**0.85) * (0.5 + v0_c)
-        polar = th * np.exp(-2.8 * t)
-        re_x = r_env * np.sin(polar) * np.cos(azim)
-        re_y = r_env * np.sin(polar) * np.sin(azim)
-        re_z = r_env * np.cos(polar)
-    elif "β-распад" in scenario:
-        r_env = 0.841 + r_start_fm * (t**1.45)
-        azim = 3.0 * np.pi * t
-        re_x = 0.18 * r_env * np.cos(azim) * np.sin(th + 0.25)
-        re_y = 0.18 * r_env * np.sin(azim) * np.sin(th + 0.25)
-        re_z = r_env * np.cos(th * 0.2)
+    jx = np.imag(np.conj(psi) * gx)
+    jy = np.imag(np.conj(psi) * gy)
+    jz = np.imag(np.conj(psi) * gz)
+
+    # Магнитный дипольный момент mu = 0.5 * integral (r x J) dV
+    mx = 0.5 * float(np.sum(Y * jz - Z * jy)) * (dx ** 3) / norm
+    my = 0.5 * float(np.sum(Z * jx - X * jz)) * (dx ** 3) / norm
+    mz = 0.5 * float(np.sum(X * jy - Y * jx)) * (dx ** 3) / norm
+    mu = np.array([mx, my, mz], dtype=float)
+    mu_norm = float(np.linalg.norm(mu))
+    if mu_norm > 1e-9:
+        mu = mu / mu_norm
     else:
-        b_imp = max(r_start_fm * np.sin(th), 80.0)
-        s = np.linspace(-1.5, 1.5, int(n_steps))
-        re_x = b_imp * np.sqrt(1.0 + s**2)
-        re_y = r_start_fm * s * (0.6 + v0_c)
-        re_z = 0.35 * b_imp * np.arctan(s)
+        mu = np.array([0.0, 0.0, 1.0])
+    return norm, mu
 
-    return (rp_x, rp_y, rp_z), (re_x, re_y, re_z)
 
+def init_trajectory_state(scenario, r_start_fm, theta_deg, v0_c):
+    """Задаёт начальные векторы координат и скоростей центров масс Part 1 и Part 2."""
+    th = np.deg2rad(theta_deg)
+    mass_ratio = 1836.15  # M_p / M_e
+
+    if "β-распад" in scenario:
+        # Старт сжатого электрона внутри ядра протона с радиальным импульсом срыва
+        r_e0 = np.array([0.35 * np.sin(th), 0.0, 0.841 * np.cos(th)], dtype=float)
+        v_e0 = np.array([0.15 * np.sin(th), 0.12 * np.sin(th), max(v0_c, 0.25) * 45.0], dtype=float)
+    elif "1s" in scenario:
+        # Захват в корону: начальное положение на дистанции r_start_fm и тангенциальная скорость
+        r_e0 = np.array([r_start_fm * np.sin(th), 0.0, r_start_fm * np.cos(th)], dtype=float)
+        v_tang = v0_c * 32.0
+        v_e0 = np.array([-0.15 * v_tang * np.cos(th), v_tang, 0.15 * v_tang * np.sin(th)], dtype=float)
+    else:
+        # Пролёт / рассеяние с прицельным параметром
+        r_e0 = np.array([r_start_fm * np.sin(th), -r_start_fm, r_start_fm * np.cos(th)], dtype=float)
+        v_e0 = np.array([0.0, v0_c * 85.0, 0.0], dtype=float)
+
+    r_p0 = -r_e0 / mass_ratio
+    v_p0 = -v_e0 / mass_ratio
+    return {
+        "rp": [r_p0],
+        "vp": v_p0,
+        "re": [r_e0],
+        "ve": v_e0,
+        "mass_ratio": mass_ratio,
+    }
+
+
+def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, dt_traj=1.2, n_sub=8):
+    """Честный шаг интегрирования траекторий из сил взаимодействия полей и короны."""
+    _, mu_p = compute_field_observables(psi_p, grid_p)
+    _, mu_e = compute_field_observables(psi_e, grid_e)
+
+    # Магнитная ось протона ориентирована преимущественно вдоль Z с вкладом живого поля
+    axis_p = 0.85 * np.array([0.0, 0.0, 1.0]) + 0.15 * mu_p
+    axis_p /= max(float(np.linalg.norm(axis_p)), 1e-8)
+
+    rp = traj_state["rp"][-1].copy()
+    vp = traj_state["vp"].copy()
+    re = traj_state["re"][-1].copy()
+    ve = traj_state["ve"].copy()
+    mr = traj_state["mass_ratio"]
+
+    # Параметры дальнего поля короны протона (в единицах фм / шаг^2)
+    k_attr = 1.6e6
+    r_core_repel = 460.0 if "1s" in scenario else 1.2
+    lambda_corona = 3200.0
+    sub_dt = dt_traj / float(n_sub)
+
+    for _ in range(int(n_sub)):
+        r_vec = re - rp
+        r = max(float(np.linalg.norm(r_vec)), 0.5)
+        r_hat = r_vec / r
+
+        # 1. Центральная сила короны (притяжение + упругий барьер равновесного радиуса)
+        screen = np.exp(-r / lambda_corona) * (1.0 + r / lambda_corona)
+        f_central = -k_attr * screen / (r ** 2 + 120.0 ** 2) * r_hat
+        f_barrier = +k_attr * (r_core_repel ** 2) / (r ** 4 + 120.0 ** 4) * r_hat
+
+        # 2. Полярная магнитная воронка: затягивает электрон на ось axis_p
+        r_perp = r_vec - np.dot(r_vec, axis_p) * axis_p
+        f_polar = -0.0022 * r_perp * np.exp(-r / 2800.0)
+
+        # 3. Дипольно-вихревое взаимодействие моментов и радиационное трение в короне
+        align = float(np.dot(axis_p, mu_e))
+        f_dipole = 1.8e5 * align * (3.0 * np.dot(axis_p, r_hat) * r_hat - axis_p) / (r ** 3 + 250.0 ** 3)
+        f_drag = -0.012 * ve if "1s" in scenario else -0.0005 * ve
+
+        # В сценарии бета-распада сжатый электрон получает импульс срыва вдоль оси
+        f_decay = 65.0 * axis_p * np.exp(-r / 400.0) if "β-распад" in scenario else np.zeros(3)
+
+        f_total = f_central + f_barrier + f_polar + f_dipole + f_drag + f_decay
+
+        ve = ve + sub_dt * f_total
+        vp = vp - sub_dt * (f_total / mr)
+        re = re + sub_dt * ve
+        rp = rp + sub_dt * vp
+
+    new_rp = traj_state["rp"] + [rp]
+    new_re = traj_state["re"] + [re]
+    return {
+        "rp": new_rp,
+        "vp": vp,
+        "re": new_re,
+        "ve": ve,
+        "mass_ratio": mr,
+    }
