@@ -169,6 +169,9 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     step_rps = []
     step_res = []
 
+    k_mag = float(medium["gamma_nl"]) * (HBAR_C_MEV_FM / M_E_MEV) * (R_E_COMPTON_FM ** 3)
+
+
     for _ in range(int(n_sub)):
         r_vec = re - rp
         grad_E = np.zeros(3, dtype=float)
@@ -183,7 +186,9 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
         B_at_e = eval_total_far_field_B(
             re[None, :], rp, mu_p, Q_p, re + 1e6 * np.ones(3), mu_e
         )[0]
-        f_lorentz = 1.4e8 * np.cross(ve, B_at_e)
+#        f_lorentz = 1.4e8 * np.cross(ve, B_at_e)
+        f_lorentz = k_mag * np.cross(ve, B_at_e[0])
+
         f_total = -grad_E + f_lorentz - damp * ve
 
 
