@@ -91,16 +91,22 @@ def generate_corona_field_lines(center_p, pos_e=None, axis_p=None, r_max_fm=1600
             )
 
             # Учёт влияния электрона: втягивание и вихревое обволакивание ближайших петель короны
+            line_col = color_rgba
+            line_w = width_px
             if pos_e is not None:
                 diff = pos_e[None, :] - pts
                 dist_e = np.linalg.norm(diff, axis=1, keepdims=True)
-                # Радиус влияния электрона порядка его комптоновского масштаба (~450 фм)
-                r_inf = 480.0
-                weight = np.exp(-0.5 * (dist_e / r_inf) ** 2) * (np.sin(theta)[:, None] ** 0.7)
-                # Вихревая закрутка линии короны вокруг оси электрона
+                min_dist = float(np.min(dist_e))
+                r_inf = 950.0
+                weight = np.exp(-0.5 * (dist_e / r_inf) ** 2) * (np.sin(theta)[:, None] ** 0.5)
                 swirl = np.cross(axis_p[None, :], diff)
-                pts = pts + 0.52 * weight * diff + 0.28 * weight * swirl
+                pts = pts + 0.68 * weight * diff + 0.35 * weight * swirl
 
-            loops.append((pts[:, 0], pts[:, 1], pts[:, 2], color_rgba, width_px))
+                # Подсвечиваем петли короны, которые сейчас образовали магнитный мост с электроном
+                if min_dist < 650.0:
+                    line_col = "rgba(0, 230, 255, 0.75)"
+                    line_w = width_px + 1.4
+
+            loops.append((pts[:, 0], pts[:, 1], pts[:, 2], line_col, line_w))
 
     return loops
