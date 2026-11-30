@@ -138,7 +138,7 @@ def _eval_mpbi_interaction_energy(r_vec, mu_p, Q_p, mu_e, medium, scenario):
 def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=200):
     """
     Единый пошаговый интегратор движения центров масс из вариационного градиента
-    F = -grad_R E_int(E1 + E2 + E3 + E4) с адаптивным шагом dt = 0.5 * tau_rel.
+    F = -grad_R E_int(E1 + E2 + E3 + E4) с адаптивным шагом времени.
     """
     if medium is None:
         medium = DEFAULT_MEDIUM
@@ -155,19 +155,13 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     ve = traj_state["ve"].copy()
     mr = traj_state["mass_ratio"]
 
-    
-
-
-
-#    sub_dt = min(compute_relaxation_dt(psi_e, medium), 0.25)
-#    sub_dt = min(compute_relaxation_dt(psi_e, medium) * 0.02, 0.005)
-    
-
-    eps_r = 2.5  # шаг дифференцирования градиента энергии (фм)
+    dt_rel = compute_relaxation_dt(psi_e, medium)
+    eps_r = 2.5
     damp = 0.011 if "1s" in scenario else 0.0004
 
     for _ in range(int(n_sub)):
         r_vec = re - rp
+        r_now = max(float(np.linalg.norm(r_vec)), 1.0)
         grad_E = np.zeros(3, dtype=float)
         for axis in range(3):
             dr = np.zeros(3, dtype=float)
@@ -175,14 +169,14 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
             ep = _eval_mpbi_interaction_energy(r_vec + dr, mu_p, Q_p, mu_e, medium, scenario)
             em = _eval_mpbi_interaction_energy(r_vec - dr, mu_p, Q_p, mu_e, medium, scenario)
             grad_E[axis] = (ep - em) / (2.0 * eps_r)
-        # Адаптивный шаг считается здесь — после вычисления f_total и r_now
+
+        f_total = -grad_E - damp * ve
+
         a_norm = max(float(np.linalg.norm(f_total)), 1e-6)
         v_norm = max(float(np.linalg.norm(ve)), 1e-6)
         dt_kin = 0.05 * r_now / v_norm
         dt_acc = 0.05 * np.sqrt(r_now / a_norm)
         sub_dt = min(dt_rel, dt_kin, dt_acc)
-        # Вариационная сила F = -grad E_int + радиационное затухание в короне
-        f_total = -grad_E - damp * ve
 
         ve = ve + sub_dt * f_total
         vp = vp - sub_dt * (f_total / mr)
@@ -196,8 +190,6 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
         "ve": ve,
         "mass_ratio": mr,
     }
-
-##
 
 
 def extract_multipole_moments(psi, grid):
