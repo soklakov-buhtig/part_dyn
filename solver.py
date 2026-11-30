@@ -53,8 +53,11 @@ def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=5)
         max_g = float(np.max(np.abs(accel)))
         dt = min(0.15 * dx, 0.03 / max(max_g, 1e-8))
 
-        cur_dpsi = (cur_dpsi + dt * (accel - eta_visc * cur_dpsi)) * mask
+#       cur_dpsi = (cur_dpsi + dt * (accel - eta_visc * cur_dpsi)) * mask
+        cur_dpsi = (cur_dpsi + dt * accel) * mask
+
         cur_psi = (cur_psi + dt * cur_dpsi) * mask
+        
 
     return cur_psi, cur_dpsi, chi_max
 
@@ -164,7 +167,7 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
 
     dt = float(DT_STEP)
     eps_r = 2.5
-    damp = 0.011 if "1s" in scenario else 0.0004
+    damp = 0.0  ##11 if "1s" in scenario else 0.0004
 
     step_rps = []
     step_res = []
