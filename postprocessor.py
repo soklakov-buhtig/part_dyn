@@ -113,32 +113,29 @@ def generate_corona_field_lines(center_p, pos_e=None, axis_p=None, r_max_fm=1600
 
 def make_wireframe_cube_edges(center, half_size):
     """Возвращает списки (xs, ys, zs) для 12 рёбер каркасного куба вокруг center."""
-    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+    cx, cy, cz = map(float, center)
     h = float(half_size)
     x0, x1 = cx - h, cx + h
     y0, y1 = cy - h, cy + h
     z0, z1 = cz - h, cz + h
 
     edges = [
-        # Нижняя грань
-        ([x0, x1], [y0, y0], [z0, z0]),
-        ([x1, x1], [y0, y1], [z0, z0]),
-        ([x1, x0], [y1, y1], [z0, z0]),
-        ([x0, x0], [y1, y0], [z0, z0]),
-        # Верхняя грань
-        ([x0, x1], [y0, y0], [z1, z1]),
-        ([x1, x1], [y0, y1], [z1, z1]),
-        ([x1, x0], [y1, y1], [z1, z1]),
-        ([x0, x0], [y1, y0], [z1, z1]),
-        # Вертикальные стойки
-        ([x0, x0], [y0, y0], [z0, z1]),
-        ([x1, x1], [y0, y0], [z0, z1]),
-        ([x1, x1], [y1, y1], [z0, z1]),
-        ([x0, x0], [y1, y1], [z0, z1]),
+        (x0, x1, y0, y0, z0, z0),
+        (x1, x1, y0, y1, z0, z0),
+        (x1, x0, y1, y1, z0, z0),
+        (x0, x0, y1, y0, z0, z0),
+        (x0, x1, y0, y0, z1, z1),
+        (x1, x1, y0, y1, z1, z1),
+        (x1, x0, y1, y1, z1, z1),
+        (x0, x0, y1, y0, z1, z1),
+        (x0, x0, y0, y0, z0, z1),
+        (x1, x1, y0, y0, z0, z1),
+        (x1, x1, y1, y1, z0, z1),
+        (x0, x0, y1, y1, z0, z1),
     ]
     xs, ys, zs = [], [], []
-    for ex, ey, ez in edges:
-        xs.extend([ex[0], ex[1], None])
-        ys.extend([ey[0], ey[1], None])
-        zs.extend([ez[0], ez[1], None])
+    for xa, xb, ya, yb, za, zb in edges:
+        xs.extend([xa, xb, None])
+        ys.extend([ya, yb, None])
+        zs.extend([za, zb, None])
     return xs, ys, zs
