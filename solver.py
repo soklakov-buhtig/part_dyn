@@ -1,5 +1,9 @@
 import numpy as np
-from constants import DEFAULT_MEDIUM, CHI_BUCKLING_CRIT, DT_STEP, SUBSTEPS_PER_FRAME
+from constants import (
+    DEFAULT_MEDIUM, CHI_BUCKLING_CRIT, DT_STEP, SUBSTEPS_PER_FRAME,
+    HBAR_C_MEV_FM, M_E_MEV, R_E_COMPTON_FM,
+)
+
 
 from matrix_assembly import evaluate_energy_and_gradient
 
