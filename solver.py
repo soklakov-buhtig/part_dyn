@@ -155,8 +155,17 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     ve = traj_state["ve"].copy()
     mr = traj_state["mass_ratio"]
 
+    
+    a_norm = max(float(np.linalg.norm(f_total)), 1e-6)
+    v_norm = max(float(np.linalg.norm(ve)), 1e-6)
+    dt_kin = 0.05 * r_now / v_norm
+    dt_acc = 0.05 * np.sqrt(r_now / a_norm)
+    sub_dt = min(compute_relaxation_dt(psi_e, medium), dt_kin, dt_acc)
+
+
 #    sub_dt = min(compute_relaxation_dt(psi_e, medium), 0.25)
-    sub_dt = min(compute_relaxation_dt(psi_e, medium) * 0.02, 0.005)
+#    sub_dt = min(compute_relaxation_dt(psi_e, medium) * 0.02, 0.005)
+    
 
     eps_r = 2.5  # шаг дифференцирования градиента энергии (фм)
     damp = 0.011 if "1s" in scenario else 0.0004
