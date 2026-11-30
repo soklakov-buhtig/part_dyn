@@ -419,3 +419,42 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
         "ve": ve,
         "mass_ratio": mr,
     }
+
+def measure_proton_reaction(psi_p, grid_p, r_p, r_e, mu_e, Q_e, r_core_e, medium):
+    """
+    Замеряет силу реакции F_react и момент реакции M_react = int (r x f) dV
+    на жёстко зафиксированном в нуле протоне от внешнего поля электрона.
+    """
+    alpha = float(medium["alpha_nl"])
+    gamma = float(medium["gamma_nl"])
+    dx = float(grid_p["dx"])
+    dV = dx ** 3
+
+    psi_ext_p = build_stitched_external_grid(grid_p, r_p, np.eye(3), r_e, mu_e, Q_e, r_core_e)
+    psi_tot = psi_p + psi_ext_p
+
+    u_tot = np.abs(psi_tot) ** 2
+    u_int = np.abs(psi_p) ** 2
+    pot_tot = (alpha / gamma) * (u_tot - np.log1p(gamma * u_tot) / gamma) if gamma > 1e-12 else 0.5 * alpha * (u_tot ** 2)
+    pot_int = (alpha / gamma) * (u_int - np.log1p(gamma * u_int) / gamma) if gamma > 1e-12 else 0.5 * alpha * (u_int ** 2)
+
+    delta_pot = pot_tot - pot_int
+    fx, fy, fz = np.gradient(delta_pot, dx)
+
+    F_react = np.array([
+        float(np.sum(fx)) * dV,
+        float(np.sum(fy)) * dV,
+        float(np.sum(fz)) * dV,
+    ], dtype=float)
+
+    X, Y, Z = grid_p["X"], grid_p["Y"], grid_p["Z"]
+    Mx = float(np.sum(Y * fz - Z * fy)) * dV
+    My = float(np.sum(Z * fx - X * fz)) * dV
+    Mz = float(np.sum(X * fy - Y * fx)) * dV
+    M_react = np.array([Mx, My, Mz], dtype=float)
+
+    if not np.all(np.isfinite(F_react)):
+        F_react = np.zeros(3, dtype=float)
+    if not np.all(np.isfinite(M_react)):
+        M_react = np.zeros(3, dtype=float)
+    return F_react, M_react
