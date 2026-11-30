@@ -288,12 +288,13 @@ def trace_far_field_corona(rp, psi_p, grid_p, re, psi_e, grid_e, r_bound=2200.0,
         lines.append(np.stack(traj_pts, axis=0))  # (n_steps+1, n_seeds, 3)
 
     # Склеиваем обратную и прямую ветви каждой силовой линии в единую кривую
-    back_branch = lines[::-1]
-    full_lines = np.concatenate([back_branch, lines], axis=0)  # (2*n_steps+1, n_seeds, 3)
+    back_branch = lines[1][::-1]
+    full_lines = np.concatenate([back_branch, lines[0]], axis=0)
 
     corona_curves = []
     for s_idx in range(full_lines.shape[1]):
         curve = full_lines[:, s_idx, :]
+
         # Обрезаем уход за границу дальнего куба
         r_from_p = np.linalg.norm(curve - rp[None, :], axis=1)
         valid = r_from_p <= r_bound
