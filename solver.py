@@ -85,8 +85,8 @@ def init_trajectory_state(scenario, r_start_fm, theta_deg, v0_c):
 # чтобы отпустить протон из нуля
 #    r_p0 = -r_e0 / mass_ratio
 #    v_p0 = -v_e0 / mass_ratio
-        r_p0 = np.zeros(3, dtype=float)
-        v_p0 = np.zeros(3, dtype=float)
+    r_p0 = np.zeros(3, dtype=float)
+    v_p0 = np.zeros(3, dtype=float)
     return {
         "rp": [r_p0],
         "vp": v_p0,
