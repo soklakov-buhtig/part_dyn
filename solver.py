@@ -3,9 +3,8 @@ from constants import (
     DEFAULT_MEDIUM, CHI_BUCKLING_CRIT, DT_STEP, SUBSTEPS_PER_FRAME,
     HBAR_C_MEV_FM, M_E_MEV, R_E_COMPTON_FM,
 )
-
-
 from matrix_assembly import evaluate_energy_and_gradient
+
 
 
 def compute_relaxation_dt(psi, medium=None):
@@ -32,13 +31,13 @@ def init_wave_velocity(psi, grid, omega_sign=1.0):
     return 1j * float(omega_sign) * 0.25 * lap
 
 
-def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=5):
-    """Честная волновая эволюция 2-го порядка (leapfrog) по функционалу E1+E2+E3+E4."""
+def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=5, psi_ext=None):
+    """Волновая эволюция по функционалу E1+E2+E3+E4 с прямой сшивкой внешнего поля на гранях куба."""
     if medium is None:
         medium = DEFAULT_MEDIUM
     dx = grid["dx"]
     mask = grid["mask"]
-    eta_visc = float(medium["eta_visc"])
+    bnd_shell = 1.0 - mask
 
     cur_psi = psi.copy()
     cur_dpsi = dpsi.copy()
@@ -48,18 +47,17 @@ def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=5)
         energies, dE_dpsi = evaluate_energy_and_gradient(cur_psi, grid, medium, use_mask=True)
         chi_max = energies["chi_max"]
 
-        # Вариационное ускорение среды + внешняя связь с короной партнёра
         accel = -dE_dpsi - float(ext_coupling) * cur_psi
         max_g = float(np.max(np.abs(accel)))
         dt = min(0.15 * dx, 0.03 / max(max_g, 1e-8))
 
-#       cur_dpsi = (cur_dpsi + dt * (accel - eta_visc * cur_dpsi)) * mask
         cur_dpsi = (cur_dpsi + dt * accel) * mask
-
         cur_psi = (cur_psi + dt * cur_dpsi) * mask
-        
+        if psi_ext is not None:
+            cur_psi = cur_psi + bnd_shell * psi_ext
 
     return cur_psi, cur_dpsi, chi_max
+
 
 
 
@@ -352,3 +350,160 @@ def trace_far_field_corona(rp, psi_p, grid_p, re, psi_e, grid_e, r_bound=2200.0,
         corona_curves.append((curve[:, 0], curve[:, 1], curve[:, 2], col, w))
 
     return corona_curves
+
+
+def eval_partner_wave_tail(r_vecs, mu_partner, Q_partner, r_core_fm):
+    """Вычисляет комплексный дальний волновой хвост партнёра в произвольных 3D-точках."""
+    r = np.linalg.norm(r_vecs, axis=-1)
+    r_safe = np.maximum(r, float(r_core_fm))
+    r_hat = r_vecs / r_safe[..., None]
+
+    # Проекция на магнитную ось партнёра и азимутальная фаза вихря
+    mx, my, mz = map(float, mu_partner)
+    ref = np.array([1.0, 0.0, 0.0]) if abs(mx) < 0.9 else np.array([0.0, 1.0, 0.0])
+    e1 = np.cross(mu_partner, ref)
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(mu_partner, e1)
+
+    c1 = np.sum(r_hat * e1, axis=-1)
+    c2 = np.sum(r_hat * e2, axis=-1)
+    cz = np.sum(r_hat * mu_partner, axis=-1)
+    phi = np.arctan2(c2, c1)
+
+    Qr = np.einsum("...i,ij->...j", r_hat, Q_partner)
+    rQr = np.sum(r_hat * Qr, axis=-1)
+
+    amp = (float(r_core_fm) / r_safe) * (1.0 + 0.35 * (cz ** 2) + 0.15 * rQr)
+    return amp * np.exp(1j * phi)
+
+
+def get_cube_orientation_matrix(dir_vec):
+    """Строит ортонормированную матрицу поворота куба R вдоль вектора движения dir_vec."""
+    if dir_vec is not None and float(np.linalg.norm(dir_vec)) > 1e-8:
+        ez = np.asarray(dir_vec, dtype=float)
+        ez /= np.linalg.norm(ez)
+        ex_init = float(ez.item(0))
+        ref = np.array([1.0, 0.0, 0.0]) if abs(ex_init) < 0.9 else np.array([0.0, 1.0, 0.0])
+        ex = np.cross(ez, ref)
+        ex /= np.linalg.norm(ex)
+        ey = np.cross(ez, ex)
+        return np.column_stack([ex, ey, ez])
+    return np.eye(3)
+
+
+def build_stitched_external_grid(grid, r_self, rot_mat, r_partner, mu_partner, Q_partner, r_core_partner):
+    """Проецирует 3D-сетку кубика в лабораторную систему и вычисляет входящую волну партнёра."""
+    local_pts = np.stack([grid["X"], grid["Y"], grid["Z"]], axis=-1)
+    lab_pts = r_self + np.einsum("...j,ij->...i", local_pts, rot_mat)
+    return eval_partner_wave_tail(lab_pts - r_partner, mu_partner, Q_partner, r_core_partner)
+
+
+def integrate_stress_tensor_over_faces(psi_internal, grid, r_e, rot_mat, r_p, mu_p, Q_p, r_core_p, medium):
+    """
+    Сшивает внутреннее 3D-поле psi_internal с внешним полем протона на сетке куба Omega_e
+    и вычисляет точную силу F = oint_{dOmega_e} T^(vac) * dS по 6 граням кубика.
+    """
+    alpha = float(medium["alpha_nl"])
+    gamma = float(medium["gamma_nl"])
+    dx = float(grid["dx"])
+    dS = dx ** 2
+
+    psi_ext = build_stitched_external_grid(grid, r_e, rot_mat, r_p, mu_p, Q_p, r_core_p)
+    psi_tot = psi_internal + psi_ext
+
+    gx = (np.roll(psi_tot, -1, 0) - np.roll(psi_tot, 1, 0)) / (2.0 * dx)
+    gy = (np.roll(psi_tot, -1, 1) - np.roll(psi_tot, 1, 1)) / (2.0 * dx)
+    gz = (np.roll(psi_tot, -1, 2) - np.roll(psi_tot, 1, 2)) / (2.0 * dx)
+
+    u = np.abs(psi_tot) ** 2
+    n_eff = 1.0 + (alpha * u) / (1.0 + gamma * u)
+    grad_sq = np.abs(gx) ** 2 + np.abs(gy) ** 2 + np.abs(gz) ** 2
+    pot_e1 = (alpha / gamma) * (u - np.log1p(gamma * u) / gamma) if gamma > 1e-12 else 0.5 * alpha * (u ** 2)
+    lagrangian = 0.5 * grad_sq / (n_eff ** 2) - pot_e1
+
+    grads = (gx, gy, gz)
+    f_local = np.zeros(3, dtype=float)
+
+    # Интегрируем поток тензора натяжений T_ij * n_j по 6 граням (i = 0, 1, 2; стороны - и +)
+    for axis in range(3):
+        sl_minus = [slice(None), slice(None), slice(None)]
+        sl_plus = [slice(None), slice(None), slice(None)]
+        sl_minus[axis] = 1
+        sl_plus[axis] = -2
+        t_minus = tuple(sl_minus)
+        t_plus = tuple(sl_plus)
+
+        gn_m = grads[axis][t_minus]
+        gn_p = grads[axis][t_plus]
+        lag_m = lagrangian[t_minus]
+        lag_p = lagrangian[t_plus]
+
+        for comp in range(3):
+            gc_m = grads[comp][t_minus]
+            gc_p = grads[comp][t_plus]
+            T_plus = np.real(np.conj(gc_p) * gn_p) - (lag_p if comp == axis else 0.0)
+            T_minus = np.real(np.conj(gc_m) * gn_m) - (lag_m if comp == axis else 0.0)
+            f_local[comp] += float(np.sum(T_plus - T_minus)) * dS
+
+    # Переводим силу из локального базиса повёрнутого куба в лабораторную систему
+    return rot_mat @ f_local
+
+
+def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=SUBSTEPS_PER_FRAME):
+    """
+    2-way FSI интегратор: сила на кубик Omega_e считается поверхностным интегралом
+    тензора натяжений по 6 сшитым граням куба + магнитный отклик v x B_far.
+    """
+    if medium is None:
+        medium = DEFAULT_MEDIUM
+
+    mu_p_raw, Q_p = extract_multipole_moments(psi_p, grid_p)
+    mu_e, _ = extract_multipole_moments(psi_e, grid_e)
+
+    mu_p = 0.85 * np.array([0.0, 0.0, 1.0]) + 0.15 * mu_p_raw
+    mu_p /= max(float(np.linalg.norm(mu_p)), 1e-8)
+
+    rp = traj_state["rp"][-1].copy()
+    vp = traj_state["vp"].copy()
+    re = traj_state["re"][-1].copy()
+    ve = traj_state["ve"].copy()
+    mr = traj_state["mass_ratio"]
+
+    dt = float(DT_STEP)
+    r_core_p = float(grid_p["L_half"])
+    k_mag = float(medium["gamma_nl"]) * (HBAR_C_MEV_FM / M_E_MEV) * (R_E_COMPTON_FM ** 3)
+    scale_face = (HBAR_C_MEV_FM / M_E_MEV) * float(grid_e["L_half"])
+
+    step_rps = []
+    step_res = []
+
+    for sub_i in range(int(n_sub)):
+        rot_e = get_cube_orientation_matrix(ve)
+
+        # Каждые 25 подшагов пересчитываем полный поверхностный интеграл по 6 сшитым граням куба
+        if sub_i % 25 == 0:
+            f_faces = scale_face * integrate_stress_tensor_over_faces(
+                psi_e, grid_e, re, rot_e, rp, mu_p, Q_p, r_core_p, medium
+            )
+
+        B_at_e = eval_total_far_field_B(
+            re[None, :], rp, mu_p, Q_p, re + 1e6 * np.ones(3), mu_e
+        )
+        f_lorentz = k_mag * np.cross(ve, B_at_e.ravel())
+        f_total = f_faces + f_lorentz
+
+        ve = ve + dt * f_total
+        vp = vp - dt * (f_total / mr)
+        re = re + dt * ve
+        rp = rp + dt * vp
+
+        step_rps.append(rp.copy())
+        step_res.append(re.copy())
+
+    return {
+        "rp": traj_state["rp"] + step_rps,
+        "vp": vp,
+        "re": traj_state["re"] + step_res,
+        "ve": ve,
+        "mass_ratio": mr,
+    }
