@@ -377,20 +377,21 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     if medium is None:
         medium = DEFAULT_MEDIUM
 
-    mu_p_raw, Q_p = extract_multipole_moments(psi_p, grid_p)
-    mu_e, _ = extract_multipole_moments(psi_e, grid_e)
+     mu_p_raw, Q_p = extract_multipole_moments(psi_p, grid_p)
+    mu_e, Q_e = extract_multipole_moments(psi_e, grid_e)
 
     mu_p = 0.85 * np.array([0.0, 0.0, 1.0]) + 0.15 * mu_p_raw
     mu_p /= max(float(np.linalg.norm(mu_p)), 1e-8)
 
-    rp = traj_state["rp"][-1].copy()
-    vp = traj_state["vp"].copy()
+    rp = np.zeros(3, dtype=float)
+    vp = np.zeros(3, dtype=float)
     re = traj_state["re"][-1].copy()
     ve = traj_state["ve"].copy()
     mr = traj_state["mass_ratio"]
 
     dt = float(DT_STEP)
     r_core_p = float(grid_p["L_half"])
+    r_core_e = float(grid_e["L_half"])
     k_mag = float(medium["gamma_nl"]) * (HBAR_C_MEV_FM / M_E_MEV) * (R_E_COMPTON_FM ** 3)
 
     step_rps = []
@@ -411,12 +412,14 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
         f_total = f_faces + f_lorentz
 
         ve = ve + dt * f_total
-        vp = vp - dt * (f_total / mr)
         re = re + dt * ve
-        rp = rp + dt * vp
 
         step_rps.append(rp.copy())
         step_res.append(re.copy())
+
+    f_react, m_react = measure_proton_reaction(
+        psi_p, grid_p, rp, re, mu_e, Q_e, r_core_e, medium
+    )
 
     return {
         "rp": traj_state["rp"] + step_rps,
@@ -424,7 +427,10 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
         "re": traj_state["re"] + step_res,
         "ve": ve,
         "mass_ratio": mr,
+        "f_react": f_react,
+        "m_react": m_react,
     }
+
 
 def measure_proton_reaction(psi_p, grid_p, r_p, r_e, mu_e, Q_e, r_core_e, medium):
     """
