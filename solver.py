@@ -162,6 +162,9 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     eps_r = 2.5
     damp = 0.011 if "1s" in scenario else 0.0004
 
+    step_rps = []
+    step_res = []
+
     for _ in range(int(n_sub)):
         r_vec = re - rp
         grad_E = np.zeros(3, dtype=float)
@@ -179,10 +182,13 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
         re = re + dt * ve
         rp = rp + dt * vp
 
+        step_rps.append(rp.copy())
+        step_res.append(re.copy())
+
     return {
-        "rp": traj_state["rp"] + [rp],
+        "rp": traj_state["rp"] + step_rps,
         "vp": vp,
-        "re": traj_state["re"] + [re],
+        "re": traj_state["re"] + step_res,
         "ve": ve,
         "mass_ratio": mr,
     }
