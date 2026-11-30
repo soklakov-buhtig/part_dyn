@@ -118,9 +118,10 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
 
     rp_arr = np.array(traj_state["rp"])
     re_arr = np.array(traj_state["re"])
+    lim_box = max(float(r_start) * 4.0, float(r2_fm) * 4.0)
     corona_data = trace_far_field_corona(
-    rp_arr[-1], psi_p, grid_p, re_arr[-1], psi_e, grid_e, r_bound=2200.0
-)
+        rp_arr[-1], psi_p, grid_p, re_arr[-1], psi_e, grid_e, r_bound=lim_box * 0.85
+    )
 
     traj_data = (
         (rp_arr[:, 0], rp_arr[:, 1], rp_arr[:, 2]),
