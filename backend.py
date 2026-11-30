@@ -8,7 +8,7 @@ from preprocessor import (
 
 #from solver import step_mpbi_field, compute_coupled_trajectories
 #from solver import init_wave_velocity, step_mpbi_wave, compute_coupled_trajectories
-from solver import init_wave_velocity, step_mpbi_wave, init_trajectory_state, step_coupled_trajectories, trace_far_field_corona
+from solver import init_wave_velocity, step_mpbi_wave, init_trajectory_state, step_coupled_trajectories, trace_far_field_corona, extract_multipole_moments, get_cube_orientation_matrix, build_stitched_external_grid
 from constants import DEFAULT_MEDIUM
 from postprocessor import extract_filament_ridge, render_static_preview_png
 
@@ -80,8 +80,34 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
         dist_pe = float(np.linalg.norm(re_last - rp_last))
         corona_coupling = 1.0 / max(dist_pe, 50.0)
 
-        psi_p, dpsi_p, chi_p = step_mpbi_wave(psi_p, dpsi_p, grid_p, ext_coupling=0.0, n_substeps=5)
-        psi_e, dpsi_e, chi_e = step_mpbi_wave(psi_e, dpsi_e, grid_e, ext_coupling=corona_coupling, n_substeps=5)
+
+        rp_prev = prev_frame["traj_state"]["rp"][-1]
+        re_prev = prev_frame["traj_state"]["re"][-1]
+        ve_prev = prev_frame["traj_state"]["ve"]
+        rot_e = get_cube_orientation_matrix(ve_prev)
+
+        mu_p_now, Q_p_now = extract_multipole_moments(prev_frame["psi_p"], grid_p)
+        mu_e_now, Q_e_now = extract_multipole_moments(prev_frame["psi_e"], grid_e)
+
+        psi_ext_for_e = build_stitched_external_grid(
+            grid_e, re_prev, rot_e, rp_prev, mu_p_now, Q_p_now, r1_fm
+        )
+        psi_ext_for_p = build_stitched_external_grid(
+            grid_p, rp_prev, np.eye(3), re_prev, mu_e_now, Q_e_now, r2_fm
+        )
+
+        psi_p, dpsi_p, chi_p = step_mpbi_wave(
+            prev_frame["psi_p"], prev_frame["dpsi_p"], grid_p,
+            ext_coupling=ext_c, n_substeps=5, psi_ext=psi_ext_for_p
+        )
+        psi_e, dpsi_e, chi_e = step_mpbi_wave(
+            prev_frame["psi_e"], prev_frame["dpsi_e"], grid_e,
+            ext_coupling=ext_c, n_substeps=5, psi_ext=psi_ext_for_e
+        )
+
+        
+ #       psi_p, dpsi_p, chi_p = step_mpbi_wave(psi_p, dpsi_p, grid_p, ext_coupling=0.0, n_substeps=5)
+ #       psi_e, dpsi_e, chi_e = step_mpbi_wave(psi_e, dpsi_e, grid_e, ext_coupling=corona_coupling, n_substeps=5)
 
         traj_state = step_coupled_trajectories(
             prev_frame["traj_state"], psi_p, grid_p, psi_e, grid_e, scenario, medium=DEFAULT_MEDIUM
