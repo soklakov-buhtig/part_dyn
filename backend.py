@@ -85,9 +85,8 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
         re_prev = prev_frame["traj_state"]["re"][-1]
         ve_prev = prev_frame["traj_state"]["ve"]
         rot_e = get_cube_orientation_matrix(ve_prev)
-
-        mu_p_now, Q_p_now = extract_multipole_moments(prev_frame["psi_p"], grid_p)
-        mu_e_now, Q_e_now = extract_multipole_moments(prev_frame["psi_e"], grid_e)
+        mu_p_now, Q_p_now = extract_multipole_moments(psi_p, grid_p)
+        mu_e_now, Q_e_now = extract_multipole_moments(psi_e, grid_e)
 
         psi_ext_for_e = build_stitched_external_grid(
             grid_e, re_prev, rot_e, rp_prev, mu_p_now, Q_p_now, r1_fm
@@ -97,13 +96,14 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
         )
 
         psi_p, dpsi_p, chi_p = step_mpbi_wave(
-            prev_frame["psi_p"], prev_frame["dpsi_p"], grid_p,
-            ext_coupling=ext_c, n_substeps=5, psi_ext=psi_ext_for_p
+            psi_p, dpsi_p, grid_p,
+            ext_coupling=0.0, n_substeps=5, psi_ext=psi_ext_for_p
         )
         psi_e, dpsi_e, chi_e = step_mpbi_wave(
-            prev_frame["psi_e"], prev_frame["dpsi_e"], grid_e,
-            ext_coupling=ext_c, n_substeps=5, psi_ext=psi_ext_for_e
+            psi_e, dpsi_e, grid_e,
+            ext_coupling=corona_coupling, n_substeps=5, psi_ext=psi_ext_for_e
         )
+
 
         
  #       psi_p, dpsi_p, chi_p = step_mpbi_wave(psi_p, dpsi_p, grid_p, ext_coupling=0.0, n_substeps=5)
