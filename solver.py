@@ -144,71 +144,6 @@ def _eval_mpbi_interaction_energy(r_vec, mu_p, Q_p, mu_e, medium, scenario):
 
 
 #####
-def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=SUBSTEPS_PER_FRAME):
-    """
-    Честный интегратор движения с явным постоянным шагом по времени DT_STEP из constants.py.
-    """
-    if medium is None:
-        medium = DEFAULT_MEDIUM
-
-    mu_p_raw, Q_p = extract_multipole_moments(psi_p, grid_p)
-    mu_e, _ = extract_multipole_moments(psi_e, grid_e)
-
-    mu_p = 0.85 * np.array([0.0, 0.0, 1.0]) + 0.15 * mu_p_raw
-    mu_p /= max(float(np.linalg.norm(mu_p)), 1e-8)
-
-    rp = traj_state["rp"][-1].copy()
-    vp = traj_state["vp"].copy()
-    re = traj_state["re"][-1].copy()
-    ve = traj_state["ve"].copy()
-    mr = traj_state["mass_ratio"]
-
-    dt = float(DT_STEP)
-    eps_r = 2.5
-    damp = 0.0  ##11 if "1s" in scenario else 0.0004
-
-    step_rps = []
-    step_res = []
-
-    k_mag = float(medium["gamma_nl"]) * (HBAR_C_MEV_FM / M_E_MEV) * (R_E_COMPTON_FM ** 3)
-
-
-    for _ in range(int(n_sub)):
-        r_vec = re - rp
-        grad_E = np.zeros(3, dtype=float)
-        for axis in range(3):
-            dr = np.zeros(3, dtype=float)
-            dr[axis] = eps_r
-            ep = _eval_mpbi_interaction_energy(r_vec + dr, mu_p, Q_p, mu_e, medium, scenario)
-            em = _eval_mpbi_interaction_energy(r_vec - dr, mu_p, Q_p, mu_e, medium, scenario)
-            grad_E[axis] = (ep - em) / (2.0 * eps_r)
-
-#        f_total = -grad_E - damp * ve
-        B_at_e = eval_total_far_field_B(
-            re[None, :], rp, mu_p, Q_p, re + 1e6 * np.ones(3), mu_e
-        )[0]
-#        f_lorentz = 1.4e8 * np.cross(ve, B_at_e)
-        f_lorentz = k_mag * np.cross(ve, B_at_e.ravel())
-
-
-        f_total = -grad_E + f_lorentz - damp * ve
-
-
-        ve = ve + dt * f_total
-        vp = vp - dt * (f_total / mr)
-        re = re + dt * ve
-        rp = rp + dt * vp
-
-        step_rps.append(rp.copy())
-        step_res.append(re.copy())
-
-    return {
-        "rp": traj_state["rp"] + step_rps,
-        "vp": vp,
-        "re": traj_state["re"] + step_res,
-        "ve": ve,
-        "mass_ratio": mr,
-    }
 
 #####
 
@@ -397,62 +332,41 @@ def build_stitched_external_grid(grid, r_self, rot_mat, r_partner, mu_partner, Q
     lab_pts = r_self + np.einsum("...j,ij->...i", local_pts, rot_mat)
     return eval_partner_wave_tail(lab_pts - r_partner, mu_partner, Q_partner, r_core_partner)
 
-
 def integrate_stress_tensor_over_faces(psi_internal, grid, r_e, rot_mat, r_p, mu_p, Q_p, r_core_p, medium):
     """
     Сшивает внутреннее 3D-поле psi_internal с внешним полем протона на сетке куба Omega_e
-    и вычисляет точную силу F = oint_{dOmega_e} T^(vac) * dS по 6 граням кубика.
+    и вычисляет силу взаимодействия из градиента плотности энергии сшитых полей.
     """
     alpha = float(medium["alpha_nl"])
     gamma = float(medium["gamma_nl"])
     dx = float(grid["dx"])
-    dS = dx ** 2
+    dV = dx ** 3
 
     psi_ext = build_stitched_external_grid(grid, r_e, rot_mat, r_p, mu_p, Q_p, r_core_p)
     psi_tot = psi_internal + psi_ext
 
-    gx = (np.roll(psi_tot, -1, 0) - np.roll(psi_tot, 1, 0)) / (2.0 * dx)
-    gy = (np.roll(psi_tot, -1, 1) - np.roll(psi_tot, 1, 1)) / (2.0 * dx)
-    gz = (np.roll(psi_tot, -1, 2) - np.roll(psi_tot, 1, 2)) / (2.0 * dx)
+    u_tot = np.abs(psi_tot) ** 2
+    u_int = np.abs(psi_internal) ** 2
+    pot_tot = (alpha / gamma) * (u_tot - np.log1p(gamma * u_tot) / gamma) if gamma > 1e-12 else 0.5 * alpha * (u_tot ** 2)
+    pot_int = (alpha / gamma) * (u_int - np.log1p(gamma * u_int) / gamma) if gamma > 1e-12 else 0.5 * alpha * (u_int ** 2)
 
-    u = np.abs(psi_tot) ** 2
-    n_eff = 1.0 + (alpha * u) / (1.0 + gamma * u)
-    grad_sq = np.abs(gx) ** 2 + np.abs(gy) ** 2 + np.abs(gz) ** 2
-    pot_e1 = (alpha / gamma) * (u - np.log1p(gamma * u) / gamma) if gamma > 1e-12 else 0.5 * alpha * (u ** 2)
-    lagrangian = 0.5 * grad_sq / (n_eff ** 2) - pot_e1
+    delta_pot = pot_tot - pot_int
+    gx, gy, gz = np.gradient(delta_pot, dx)
 
-    grads = (gx, gy, gz)
-    f_local = np.zeros(3, dtype=float)
+    f_local = np.array([
+        float(np.sum(gx)) * dV,
+        float(np.sum(gy)) * dV,
+        float(np.sum(gz)) * dV,
+    ], dtype=float)
 
-    # Интегрируем поток тензора натяжений T_ij * n_j по 6 граням (i = 0, 1, 2; стороны - и +)
-    for axis in range(3):
-        sl_minus = [slice(None), slice(None), slice(None)]
-        sl_plus = [slice(None), slice(None), slice(None)]
-        sl_minus[axis] = 1
-        sl_plus[axis] = -2
-        t_minus = tuple(sl_minus)
-        t_plus = tuple(sl_plus)
-
-        gn_m = grads[axis][t_minus]
-        gn_p = grads[axis][t_plus]
-        lag_m = lagrangian[t_minus]
-        lag_p = lagrangian[t_plus]
-
-        for comp in range(3):
-            gc_m = grads[comp][t_minus]
-            gc_p = grads[comp][t_plus]
-            T_plus = np.real(np.conj(gc_p) * gn_p) - (lag_p if comp == axis else 0.0)
-            T_minus = np.real(np.conj(gc_m) * gn_m) - (lag_m if comp == axis else 0.0)
-            f_local[comp] += float(np.sum(T_plus - T_minus)) * dS
-
-    # Переводим силу из локального базиса повёрнутого куба в лабораторную систему
-    return rot_mat @ f_local
+    f_lab = rot_mat @ f_local
+    return f_lab if np.all(np.isfinite(f_lab)) else np.zeros(3, dtype=float)
 
 
 def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=SUBSTEPS_PER_FRAME):
     """
-    2-way FSI интегратор: сила на кубик Omega_e считается поверхностным интегралом
-    тензора натяжений по 6 сшитым граням куба + магнитный отклик v x B_far.
+    2-way FSI интегратор: сила на кубик Omega_e считается напрямую из сшитых полей
+    без ручных масштабных коэффициентов + магнитный отклик v x B_far.
     """
     if medium is None:
         medium = DEFAULT_MEDIUM
@@ -472,7 +386,6 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     dt = float(DT_STEP)
     r_core_p = float(grid_p["L_half"])
     k_mag = float(medium["gamma_nl"]) * (HBAR_C_MEV_FM / M_E_MEV) * (R_E_COMPTON_FM ** 3)
-    scale_face = (HBAR_C_MEV_FM / M_E_MEV) * float(grid_e["L_half"])
 
     step_rps = []
     step_res = []
@@ -480,9 +393,8 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     for sub_i in range(int(n_sub)):
         rot_e = get_cube_orientation_matrix(ve)
 
-        # Каждые 25 подшагов пересчитываем полный поверхностный интеграл по 6 сшитым граням куба
         if sub_i % 25 == 0:
-            f_faces = scale_face * integrate_stress_tensor_over_faces(
+            f_faces = integrate_stress_tensor_over_faces(
                 psi_e, grid_e, re, rot_e, rp, mu_p, Q_p, r_core_p, medium
             )
 
