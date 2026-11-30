@@ -179,16 +179,17 @@ with col_traj:
     e_cur = np.array([rex[frame_idx], rey[frame_idx], rez[frame_idx]])
     corona_loops = generate_corona_field_lines(p_cur, pos_e=e_cur, r_max_fm=lim_t * 0.85, n_loops=16)
 
-    for l_idx, (lx, ly, lz, l_col, l_w) in enumerate(corona_loops):
+    for l_idx, (lx, ly, lz, l_col, l_w) in enumerate(frame_data["corona"]):
         fig_traj.add_trace(
             go.Scatter3d(
                 x=lx, y=ly, z=lz,
                 mode="lines",
                 line=dict(color=l_col, width=l_w),
-                name="Магнитная корона протона" if l_idx == 0 else None,
+                name="Магнитная корона (B₁ + B₂)" if l_idx == 0 else None,
                 showlegend=(l_idx == 0),
             )
         )
+
 
 ##
 
