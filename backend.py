@@ -84,8 +84,11 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
         psi_e, dpsi_e, chi_e = step_mpbi_wave(psi_e, dpsi_e, grid_e, ext_coupling=corona_coupling, n_substeps=5)
 
         traj_state = step_coupled_trajectories(
-            prev_frame["traj_state"], psi_p, grid_p, psi_e, grid_e, scenario
-        )
+            prev_frame["traj_state"], psi_p, grid_p, psi_e, grid_e, scenario, medium=DEFAULT_MEDIUM
+        )       
+#        traj_state = step_coupled_trajectories(
+#            prev_frame["traj_state"], psi_p, grid_p, psi_e, grid_e, scenario
+#        )
 
     rp_arr = np.array(traj_state["rp"])
     re_arr = np.array(traj_state["re"])
