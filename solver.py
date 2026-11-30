@@ -1,5 +1,6 @@
 import numpy as np
-from constants import DEFAULT_MEDIUM, CHI_BUCKLING_CRIT
+from constants import DEFAULT_MEDIUM, CHI_BUCKLING_CRIT, DT_STEP, SUBSTEPS_PER_FRAME
+
 from matrix_assembly import evaluate_energy_and_gradient
 
 
@@ -135,10 +136,12 @@ def _eval_mpbi_interaction_energy(r_vec, mu_p, Q_p, mu_e, medium, scenario):
     return float(E1_int + E23_int + E4_int)
 
 
-def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=200):
+
+
+#####
+def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=SUBSTEPS_PER_FRAME):
     """
-    Единый пошаговый интегратор движения центров масс из вариационного градиента
-    F = -grad_R E_int(E1 + E2 + E3 + E4) с адаптивным шагом времени.
+    Честный интегратор движения с явным постоянным шагом по времени DT_STEP из constants.py.
     """
     if medium is None:
         medium = DEFAULT_MEDIUM
@@ -155,13 +158,12 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     ve = traj_state["ve"].copy()
     mr = traj_state["mass_ratio"]
 
-    dt_rel = compute_relaxation_dt(psi_e, medium)
+    dt = float(DT_STEP)
     eps_r = 2.5
     damp = 0.011 if "1s" in scenario else 0.0004
 
     for _ in range(int(n_sub)):
         r_vec = re - rp
-        r_now = max(float(np.linalg.norm(r_vec)), 1.0)
         grad_E = np.zeros(3, dtype=float)
         for axis in range(3):
             dr = np.zeros(3, dtype=float)
@@ -172,16 +174,10 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
 
         f_total = -grad_E - damp * ve
 
-        a_norm = max(float(np.linalg.norm(f_total)), 1e-6)
-        v_norm = max(float(np.linalg.norm(ve)), 1e-6)
-        dt_kin = 0.05 * r_now / v_norm
-        dt_acc = 0.05 * np.sqrt(r_now / a_norm)
-        sub_dt = min(dt_rel, dt_kin, dt_acc)
-
-        ve = ve + sub_dt * f_total
-        vp = vp - sub_dt * (f_total / mr)
-        re = re + sub_dt * ve
-        rp = rp + sub_dt * vp
+        ve = ve + dt * f_total
+        vp = vp - dt * (f_total / mr)
+        re = re + dt * ve
+        rp = rp + dt * vp
 
     return {
         "rp": traj_state["rp"] + [rp],
@@ -191,6 +187,7 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
         "mass_ratio": mr,
     }
 
+#####
 
 def extract_multipole_moments(psi, grid):
     """Извлекает из живого 3D-поля дипольный момент mu и 3D-квадрупольный тензор Q_ij."""
