@@ -226,23 +226,24 @@ with col_traj:
 
     fig_traj.add_trace(
         go.Scatter3d(
-            x=rpx[: frame_idx + 1], y=rpy[: frame_idx + 1], z=rpz[: frame_idx + 1],
-            mode="lines+markers", marker=dict(size=4, color="orange"),
+            x=rpx, y=rpy, z=rpz,
+            mode="lines",
             line=dict(color="orange", width=4), name="Part 1 (Протон)",
         )
     )
     fig_traj.add_trace(
         go.Scatter3d(
-            x=rex[: frame_idx + 1], y=rey[: frame_idx + 1], z=rez[: frame_idx + 1],
+            x=rex, y=rey, z=rez,
             mode="lines", line=dict(color="gray", width=5), name="Траектория Part 2",
         )
     )
     fig_traj.add_trace(
         go.Scatter3d(
-            x=[rex[frame_idx]], y=[rey[frame_idx]], z=[rez[frame_idx]],
+            x=[rex[-1]], y=[rey[-1]], z=[rez[-1]],
             mode="markers", marker=dict(size=7, color="cyan"), name="Part 2 (Электрон сейчас)",
         )
     )
+
 
     fig_traj.update_layout(
         template="plotly_dark",
