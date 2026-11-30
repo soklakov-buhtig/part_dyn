@@ -111,31 +111,36 @@ def generate_corona_field_lines(center_p, pos_e=None, axis_p=None, r_max_fm=1600
 
     return loops
 
-def make_wireframe_cube_edges(center, half_size):
-    """Возвращает списки (xs, ys, zs) для 12 рёбер каркасного куба вокруг center."""
+def make_wireframe_cube_edges(center, half_size, dir_vec=None):
+    """Возвращает списки (xs, ys, zs) для 12 рёбер каркасного куба, повёрнутого вдоль dir_vec."""
     cx, cy, cz = map(float, center)
     h = float(half_size)
-    x0, x1 = cx - h, cx + h
-    y0, y1 = cy - h, cy + h
-    z0, z1 = cz - h, cz + h
 
-    edges = [
-        (x0, x1, y0, y0, z0, z0),
-        (x1, x1, y0, y1, z0, z0),
-        (x1, x0, y1, y1, z0, z0),
-        (x0, x0, y1, y0, z0, z0),
-        (x0, x1, y0, y0, z1, z1),
-        (x1, x1, y0, y1, z1, z1),
-        (x1, x0, y1, y1, z1, z1),
-        (x0, x0, y1, y0, z1, z1),
-        (x0, x0, y0, y0, z0, z1),
-        (x1, x1, y0, y0, z0, z1),
-        (x1, x1, y1, y1, z0, z1),
-        (x0, x0, y1, y1, z0, z1),
+    if dir_vec is not None and float(np.linalg.norm(dir_vec)) > 1e-8:
+        ez = np.asarray(dir_vec, dtype=float)
+        ez /= np.linalg.norm(ez)
+        ref = np.array([1.0, 0.0, 0.0]) if abs(float(ez[0])) < 0.9 else np.array([0.0, 1.0, 0.0])
+        ex = np.cross(ez, ref)
+        ex /= np.linalg.norm(ex)
+        ey = np.cross(ez, ex)
+        R = np.column_stack([ex, ey, ez])
+    else:
+        R = np.eye(3)
+
+    corners_local = np.array([
+        [-h, -h, -h], [h, -h, -h], [h, h, -h], [-h, h, -h],
+        [-h, -h,  h], [h, -h,  h], [h, h,  h], [-h, h,  h],
+    ])
+    c = corners_local @ R.T + np.array([cx, cy, cz])
+
+    pairs = [
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
     ]
     xs, ys, zs = [], [], []
-    for xa, xb, ya, yb, za, zb in edges:
-        xs.extend([xa, xb, None])
-        ys.extend([ya, yb, None])
-        zs.extend([za, zb, None])
+    for i, j in pairs:
+        xs.extend([float(c[i, 0]), float(c[j, 0]), None])
+        ys.extend([float(c[i, 1]), float(c[j, 1]), None])
+        zs.extend([float(c[i, 2]), float(c[j, 2]), None])
     return xs, ys, zs
