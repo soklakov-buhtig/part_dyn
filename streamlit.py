@@ -115,37 +115,7 @@ with prev_col2:
     st.markdown("### Part 2 details — Кубик электрона ($\Omega_e$)")
     st.image(st.session_state["preview_p2_png"], use_container_width=True)
 
-# ==================== ПАНЕЛЬ УПРАВЛЕНИЯ КАДРАМИ ====================
-btn_col1, btn_col2, status_col = st.columns([1.2, 1.4, 3.4])
-with btn_col1:
-    if st.button("⏮ В начало", use_container_width=True):
-        st.session_state["step_idx"] = 0
-with btn_col2:
-    if st.button("⏭ Следующий кадр", type="primary", use_container_width=True):
-        if st.session_state["step_idx"] < MAX_STEPS - 1:
-            st.session_state["step_idx"] += 1
 
-frame_idx = st.session_state["step_idx"]
-cache = st.session_state["frame_cache"]
-if frame_idx in cache:
-    frame_data = cache[frame_idx]
-    from_cache = True
-else:
-    prev_f = cache.get(frame_idx - 1) if frame_idx > 0 else None
-    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params, prev_frame=prev_f)
-
-#    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params)
-    cache[frame_idx] = frame_data
-    from_cache = False
-
-with status_col:
-    source_tag = "из кэша" if from_cache else "вычислен сейчас"
-    st.info(
-        f"Кадр **{frame_idx + 1} / {MAX_STEPS}** ({source_tag}) • "
-        f"В кэше сохранено кадров: **{len(cache)}**"
-    )
-
-# ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
 # ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
 col_p1, col_mid, col_p2 = st.columns([1.0, 0.55, 1.0], gap="medium")
 with col_p1:
@@ -178,7 +148,37 @@ with col_p2:
     )
 
 # ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
+# ==================== ПАНЕЛЬ УПРАВЛЕНИЯ КАДРАМИ ====================
+btn_col1, btn_col2, status_col = st.columns([1.2, 1.4, 3.4])
+with btn_col1:
+    if st.button("⏮ В начало", use_container_width=True):
+        st.session_state["step_idx"] = 0
+with btn_col2:
+    if st.button("⏭ Следующий кадр", type="primary", use_container_width=True):
+        if st.session_state["step_idx"] < MAX_STEPS - 1:
+            st.session_state["step_idx"] += 1
 
+frame_idx = st.session_state["step_idx"]
+cache = st.session_state["frame_cache"]
+if frame_idx in cache:
+    frame_data = cache[frame_idx]
+    from_cache = True
+else:
+    prev_f = cache.get(frame_idx - 1) if frame_idx > 0 else None
+    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params, prev_frame=prev_f)
+
+#    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params)
+    cache[frame_idx] = frame_data
+    from_cache = False
+
+with status_col:
+    source_tag = "из кэша" if from_cache else "вычислен сейчас"
+    st.info(
+        f"Кадр **{frame_idx + 1} / {MAX_STEPS}** ({source_tag}) • "
+        f"В кэше сохранено кадров: **{len(cache)}**"
+    )
+
+# ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
 # ==================== НИЖНИЙ ЦЕНТРАЛЬНЫЙ БЛОК: TRAJECTORY ====================
 _, col_traj, _ = st.columns([0.12, 0.76, 0.12])
 with col_traj:
