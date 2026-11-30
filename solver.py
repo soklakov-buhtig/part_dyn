@@ -377,7 +377,7 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     if medium is None:
         medium = DEFAULT_MEDIUM
 
-     mu_p_raw, Q_p = extract_multipole_moments(psi_p, grid_p)
+    mu_p_raw, Q_p = extract_multipole_moments(psi_p, grid_p)
     mu_e, Q_e = extract_multipole_moments(psi_e, grid_e)
 
     mu_p = 0.85 * np.array([0.0, 0.0, 1.0]) + 0.15 * mu_p_raw
