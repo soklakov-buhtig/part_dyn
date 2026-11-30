@@ -28,6 +28,7 @@ def make_soliton_fig(x, y, z, u, lim, title_str, colorscale="Turbo"):
         template="plotly_dark",
         title=dict(text=title_str, font=dict(size=13), x=0.02, y=0.95),
         margin=dict(l=0, r=0, t=28, b=0),
+        uirevision="soliton_cam",
         height=245,
         scene=dict(
             xaxis=dict(range=[-lim, lim], title="X (fm)"),
