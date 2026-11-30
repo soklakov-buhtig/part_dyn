@@ -153,6 +153,10 @@ with col_mid:
     st.metric("Y₂ (фм)", f"{ey:,.1f}")
     st.metric("Z₂ (фм)", f"{ez:,.1f}")
     st.metric("Дистанция R (фм)", f"{dist_r:,.1f}")
+    f_react = frame_data["traj_state"].get("f_react", np.zeros(3))
+    m_react = frame_data["traj_state"].get("m_react", np.zeros(3))
+    st.metric("|F_react| протона", f"{float(np.linalg.norm(f_react)):.3e}")
+    st.metric("|M_react| протона", f"{float(np.linalg.norm(m_react)):.3e}")
 
 with col_p2:
     xet, yet, zet, uet = frame_data["p2"]
