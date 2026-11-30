@@ -8,7 +8,7 @@ from preprocessor import (
 
 #from solver import step_mpbi_field, compute_coupled_trajectories
 #from solver import init_wave_velocity, step_mpbi_wave, compute_coupled_trajectories
-from solver import init_wave_velocity, step_mpbi_wave, init_trajectory_state, step_coupled_trajectories
+from solver import init_wave_velocity, step_mpbi_wave, init_trajectory_state, step_coupled_trajectories, trace_far_field_corona
 
 
 from postprocessor import extract_filament_ridge, render_static_preview_png
@@ -90,6 +90,10 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
 
     rp_arr = np.array(traj_state["rp"])
     re_arr = np.array(traj_state["re"])
+    corona_data = trace_far_field_corona(
+    rp_arr[-1], psi_p, grid_p, re_arr[-1], psi_e, grid_e, r_bound=2200.0
+)
+
     traj_data = (
         (rp_arr[:, 0], rp_arr[:, 1], rp_arr[:, 2]),
         (re_arr[:, 0], re_arr[:, 1], re_arr[:, 2]),
@@ -108,4 +112,5 @@ def compute_simulation_step(idx, max_steps, params, prev_frame=None):
             "grid_p": grid_p, "psi_p": psi_p, "dpsi_p": dpsi_p,
             "grid_e": grid_e, "psi_e": psi_e, "dpsi_e": dpsi_e,
         },
+        "corona": corona_data
     }
