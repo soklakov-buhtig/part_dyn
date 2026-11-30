@@ -275,6 +275,7 @@ with col_traj:
         template="plotly_dark",
         height=370,
         margin=dict(l=0, r=0, t=10, b=0),
+        uirevision=str(config_sig),
         scene=dict(
             xaxis=dict(range=[-lim_t, lim_t], title="X (fm)"),
             yaxis=dict(range=[-lim_t, lim_t], title="Y (fm)"),
