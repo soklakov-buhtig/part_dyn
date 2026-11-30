@@ -2,7 +2,8 @@ import numpy as np
 import streamlit as st
 import plotly.graph_objects as go
 from backend import build_initial_previews, compute_simulation_step
-from postprocessor import generate_corona_field_lines
+from postprocessor import generate_corona_field_lines, make_wireframe_cube_edges
+
 
 
 st.set_page_config(
