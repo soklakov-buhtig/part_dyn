@@ -11,6 +11,16 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+st.markdown(
+    """
+    <style>
+    [data-testid="stMetricLabel"] p { font-size: 0.80rem !important; }
+    [data-testid="stMetricValue"] { font-size: 1.25rem !important; line-height: 1.15 !important; }
+    [data-testid="stMetric"] { padding: 0.1rem 0 !important; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 def make_soliton_fig(x, y, z, u, lim, title_str, colorscale="Turbo"):
