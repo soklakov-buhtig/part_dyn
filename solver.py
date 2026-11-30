@@ -187,7 +187,8 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
             re[None, :], rp, mu_p, Q_p, re + 1e6 * np.ones(3), mu_e
         )[0]
 #        f_lorentz = 1.4e8 * np.cross(ve, B_at_e)
-        f_lorentz = k_mag * np.cross(ve, B_at_e[0])
+        f_lorentz = k_mag * np.cross(ve, B_at_e.ravel())
+
 
         f_total = -grad_E + f_lorentz - damp * ve
 
