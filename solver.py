@@ -82,15 +82,21 @@ def init_trajectory_state(scenario, r_start_fm, theta_deg, v0_c):
         r_e0 = np.array([r_start_fm * np.sin(th), -r_start_fm, r_start_fm * np.cos(th)], dtype=float)
         v_e0 = np.array([0.0, v0_c * 85.0, 0.0], dtype=float)
 
-    r_p0 = -r_e0 / mass_ratio
-    v_p0 = -v_e0 / mass_ratio
+# чтобы отпустить протон из нуля
+#    r_p0 = -r_e0 / mass_ratio
+#    v_p0 = -v_e0 / mass_ratio
+    r_p0 = np.zeros(3, dtype=float)
+    v_p0 = np.zeros(3, dtype=float)
     return {
         "rp": [r_p0],
         "vp": v_p0,
         "re": [r_e0],
         "ve": v_e0,
         "mass_ratio": mass_ratio,
+        "f_react": np.zeros(3, dtype=float),
+        "m_react": np.zeros(3, dtype=float),
     }
+
 
 ##
 def _eval_mpbi_interaction_energy(r_vec, mu_p, Q_p, mu_e, medium, scenario):
