@@ -14,7 +14,7 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    [data-testid="stMetricLabel"] p { font-size: 0.80rem !important; }
+    [data-testid="stMetricLabel"] p { font-size: 0.080rem !important; }
     [data-testid="stMetricValue"] { font-size: 1.25rem !important; line-height: 1.15 !important; }
     [data-testid="stMetric"] { padding: 0.1rem 0 !important; }
     </style>
