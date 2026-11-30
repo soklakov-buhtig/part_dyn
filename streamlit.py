@@ -63,7 +63,9 @@ with st.sidebar:
     r2_fm = st.number_input("Радиус R₂ (фм)", value=386.16, min_value=1.0, max_value=1000.0, step=10.0)
 
     st.subheader("Начальные условия траектории")
-    r_start = st.slider("Начальная дистанция R_start (фм)", 500.0, 5000.0, 2400.0, step=100.0)
+#    r_start = st.slider("Начальная дистанция R_start (фм)", 500.0, 5000.0, 2400.0, step=100.0)
+    r_start = st.slider("Начальная дистанция R_start (фм)", 1000.0, 150000.0, 52900.0, step=1000.0)
+
     theta_deg = st.slider("Угол к оси протона θ₀ (°)", 0, 90, 42, step=3)
     v0_c = st.slider("Начальный импульс v₀ / c", 0.05, 0.90, 0.25, step=0.05)
 
