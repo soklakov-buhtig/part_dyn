@@ -180,7 +180,16 @@ with col_traj:
     st.markdown("### Trajectory — Взаимное движение и дальняя магнитная корона ($\Omega_{\mathrm{far}}$)")
     (rpx, rpy, rpz), (rex, rey, rez) = frame_data["traj"]
 
-    lim_t = float(max(np.max(np.abs(rex)), np.max(np.abs(rey)), np.max(np.abs(rez)), 950.0)) * 1.18
+#    lim_t = float(max(np.max(np.abs(rex)), np.max(np.abs(rey)), np.max(np.abs(rez)), 950.0)) * 1.18
+
+    dist_now = float(np.sqrt(
+        (rex[frame_idx] - rpx[frame_idx]) ** 2
+        + (rey[frame_idx] - rpy[frame_idx]) ** 2
+        + (rez[frame_idx] - rpz[frame_idx]) ** 2
+    ))
+    lim_t = max(dist_now * 4.0, 10.0)
+
+
     ax_len = lim_t * 0.45
 
     fig_traj = go.Figure()
