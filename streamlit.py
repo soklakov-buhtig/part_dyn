@@ -91,7 +91,9 @@ if st.session_state.get("config_sig") != config_sig:
     st.session_state["config_sig"] = config_sig
     st.session_state["step_idx"] = 0
     st.session_state["frame_cache"] = {}
-    png1, png2 = build_initial_previews(r1_fm, r2_fm, m2, n2)
+#    png1, png2 = build_initial_previews(r1_fm, r2_fm, m2, n2)
+    png1, png2 = build_initial_previews(r1_fm, r2_fm, m2, n2, p1_type=p1_type)
+
     st.session_state["preview_p1_png"] = png1
     st.session_state["preview_p2_png"] = png2
 
