@@ -142,7 +142,8 @@ with status_col:
     )
 
 # ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
-col_p1, col_p2 = st.columns(2, gap="large")
+# ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
+col_p1, col_mid, col_p2 = st.columns([1.0, 0.55, 1.0], gap="medium")
 with col_p1:
     xpt, ypt, zpt, upt = frame_data["p1"]
     st.plotly_chart(
@@ -150,6 +151,17 @@ with col_p1:
         use_container_width=True,
         key="p1_dyn_chart",
     )
+
+with col_mid:
+    (rpx, rpy, rpz), (rex, rey, rez) = frame_data["traj"]
+    ex, ey, ez = float(rex[frame_idx]), float(rey[frame_idx]), float(rez[frame_idx])
+    dist_r = float(np.sqrt((ex - rpx[frame_idx])**2 + (ey - rpy[frame_idx])**2 + (ez - rpz[frame_idx])**2))
+    st.markdown("#### Координаты Part 2")
+    st.metric("X₂ (фм)", f"{ex:,.1f}")
+    st.metric("Y₂ (фм)", f"{ey:,.1f}")
+    st.metric("Z₂ (фм)", f"{ez:,.1f}")
+    st.metric("Дистанция R (фм)", f"{dist_r:,.1f}")
+
 with col_p2:
     xet, yet, zet, uet = frame_data["p2"]
     st.plotly_chart(
@@ -157,6 +169,8 @@ with col_p2:
         use_container_width=True,
         key="p2_dyn_chart",
     )
+
+# ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
 
 # ==================== НИЖНИЙ ЦЕНТРАЛЬНЫЙ БЛОК: TRAJECTORY ====================
 _, col_traj, _ = st.columns([0.12, 0.76, 0.12])
