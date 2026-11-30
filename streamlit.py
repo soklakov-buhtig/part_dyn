@@ -211,7 +211,7 @@ with col_traj:
 #    corona_loops = generate_corona_field_lines(p_cur, r_max_fm=lim_t * 0.85, n_loops=16)
     p_cur = np.array([rpx[frame_idx], rpy[frame_idx], rpz[frame_idx]])
     e_cur = np.array([rex[frame_idx], rey[frame_idx], rez[frame_idx]])
-    corona_loops = generate_corona_field_lines(p_cur, pos_e=e_cur, r_max_fm=lim_t * 0.85, n_loops=16)
+#    corona_loops = generate_corona_field_lines(p_cur, pos_e=e_cur, r_max_fm=lim_t * 0.85, n_loops=16)
 
     for l_idx, (lx, ly, lz, l_col, l_w) in enumerate(frame_data["corona"]):
         fig_traj.add_trace(
