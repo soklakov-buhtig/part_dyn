@@ -31,6 +31,7 @@ def make_soliton_fig(x, y, z, u, lim, title_str, colorscale="Turbo"):
         uirevision="soliton_cam",
         height=245,
         scene=dict(
+            uirevision=str(config_sig),
             xaxis=dict(range=[-lim, lim], title="X (fm)"),
             yaxis=dict(range=[-lim, lim], title="Y (fm)"),
             zaxis=dict(range=[-lim, lim], title="Z (fm)"),
@@ -278,6 +279,7 @@ with col_traj:
         margin=dict(l=0, r=0, t=10, b=0),
         uirevision=str(config_sig),
         scene=dict(
+            uirevision=str(config_sig),
             xaxis=dict(range=[-lim_t, lim_t], title="X (fm)"),
             yaxis=dict(range=[-lim_t, lim_t], title="Y (fm)"),
             zaxis=dict(range=[-lim_t, lim_t], title="Z (fm)"),
