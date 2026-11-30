@@ -135,7 +135,7 @@ def _eval_mpbi_interaction_energy(r_vec, mu_p, Q_p, mu_e, medium, scenario):
     return float(E1_int + E23_int + E4_int)
 
 
-def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=32):
+def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=200):
     """
     Единый пошаговый интегратор движения центров масс из вариационного градиента
     F = -grad_R E_int(E1 + E2 + E3 + E4) с адаптивным шагом dt = 0.5 * tau_rel.
