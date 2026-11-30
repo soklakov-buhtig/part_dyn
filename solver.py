@@ -156,11 +156,7 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     mr = traj_state["mass_ratio"]
 
     
-    a_norm = max(float(np.linalg.norm(f_total)), 1e-6)
-    v_norm = max(float(np.linalg.norm(ve)), 1e-6)
-    dt_kin = 0.05 * r_now / v_norm
-    dt_acc = 0.05 * np.sqrt(r_now / a_norm)
-    sub_dt = min(compute_relaxation_dt(psi_e, medium), dt_kin, dt_acc)
+
 
 
 #    sub_dt = min(compute_relaxation_dt(psi_e, medium), 0.25)
@@ -179,7 +175,12 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
             ep = _eval_mpbi_interaction_energy(r_vec + dr, mu_p, Q_p, mu_e, medium, scenario)
             em = _eval_mpbi_interaction_energy(r_vec - dr, mu_p, Q_p, mu_e, medium, scenario)
             grad_E[axis] = (ep - em) / (2.0 * eps_r)
-
+        # Адаптивный шаг считается здесь — после вычисления f_total и r_now
+        a_norm = max(float(np.linalg.norm(f_total)), 1e-6)
+        v_norm = max(float(np.linalg.norm(ve)), 1e-6)
+        dt_kin = 0.05 * r_now / v_norm
+        dt_acc = 0.05 * np.sqrt(r_now / a_norm)
+        sub_dt = min(dt_rel, dt_kin, dt_acc)
         # Вариационная сила F = -grad E_int + радиационное затухание в короне
         f_total = -grad_E - damp * ve
 
