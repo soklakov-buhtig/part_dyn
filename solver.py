@@ -232,7 +232,8 @@ def trace_far_field_corona(rp, psi_p, grid_p, re, psi_e, grid_e, r_bound=2200.0,
 
     # Стартовые точки на двух сферических поясах вокруг протона
     seeds = []
-    for r_s in (160.0, 340.0):
+#    for r_s in (160.0, 340.0):
+    for r_s in (0.06 * r_bound, 0.16 * r_bound):
         count = n_seeds // 2
         for k in range(count):
             phi = 2.0 * np.pi * (k / count) + (0.25 if r_s > 200 else 0.0)
@@ -282,7 +283,9 @@ def trace_far_field_corona(rp, psi_p, grid_p, re, psi_e, grid_e, r_bound=2200.0,
 
         # Проверяем, проходит ли эта силовая линия через область захвата электрона
         min_d_e = float(np.min(np.linalg.norm(curve - re[None, :], axis=1)))
-        if min_d_e < 580.0:
+#        if min_d_e < 580.0:
+        if min_d_e < 0.22 * r_bound:
+
             col = "rgba(0, 230, 255, 0.72)"
             w = 3.8
         else:
