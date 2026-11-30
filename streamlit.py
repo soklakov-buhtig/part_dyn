@@ -226,8 +226,23 @@ with col_traj:
 
 
 ##
+    fig_traj.add_trace(
+        go.Scatter3d(
+            x=rpx, y=rpy, z=rpz,
+            mode="lines",
+            line=dict(color="orange", width=4), name="Part 1 (Протон)",
+        )
+    )
+    fig_traj.add_trace(
+        go.Scatter3d(
+            x=rex, y=rey, z=rez,
+            mode="lines", line=dict(color="gray", width=5), name="Траектория Part 2",
+        )
+    )
+
     p_cur = np.array([rpx[-1], rpy[-1], rpz[-1]])
     e_cur = np.array([rex[-1], rey[-1], rez[-1]])
+    e_dir = (e_cur - np.array([rex[-2], rey[-2], rez[-2]])) if len(rex) > 1 else None
 
     bx1, by1, bz1 = make_wireframe_cube_edges(p_cur, half_size=float(r1_fm) * 1.3)
     fig_traj.add_trace(
@@ -239,7 +254,7 @@ with col_traj:
         )
     )
 
-    bx2, by2, bz2 = make_wireframe_cube_edges(e_cur, half_size=float(r2_fm) * 1.6)
+    bx2, by2, bz2 = make_wireframe_cube_edges(e_cur, half_size=float(r2_fm) * 1.6, dir_vec=e_dir)
     fig_traj.add_trace(
         go.Scatter3d(
             x=bx2, y=by2, z=bz2,
@@ -255,7 +270,6 @@ with col_traj:
             mode="markers", marker=dict(size=7, color="cyan"), name="Part 2 (Электрон сейчас)",
         )
     )
-
 
     fig_traj.update_layout(
         template="plotly_dark",
