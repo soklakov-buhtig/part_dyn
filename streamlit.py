@@ -114,6 +114,18 @@ with prev_col1:
 with prev_col2:
     st.markdown("### Part 2 details — Кубик электрона ($\Omega_e$)")
     st.image(st.session_state["preview_p2_png"], use_container_width=True)
+# ==================== ВЫЧИСЛЕНИЕ ТЕКУЩЕГО КАДРА ====================
+frame_idx = st.session_state["step_idx"]
+cache = st.session_state["frame_cache"]
+if frame_idx in cache:
+    frame_data = cache[frame_idx]
+    from_cache = True
+else:
+    prev_f = cache.get(frame_idx - 1) if frame_idx > 0 else None
+    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params, prev_frame=prev_f)
+    cache[frame_idx] = frame_data
+    from_cache = False
+
 
 
 # ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
@@ -148,29 +160,19 @@ with col_p2:
     )
 
 # ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
-# ==================== ПАНЕЛЬ УПРАВЛЕНИЯ КАДРАМИ ====================
+# ==================== ПАНЕЛЬ УПРАВЛЕНИЯ КАДРАМИ (РЯДОМ С ТРАЕКТОРИЕЙ) ====================
+def _go_start():
+    st.session_state["step_idx"] = 0
+
+def _go_next():
+    if st.session_state["step_idx"] < MAX_STEPS - 1:
+        st.session_state["step_idx"] += 1
+
 btn_col1, btn_col2, status_col = st.columns([1.2, 1.4, 3.4])
 with btn_col1:
-    if st.button("⏮ В начало", use_container_width=True):
-        st.session_state["step_idx"] = 0
+    st.button("⏮ В начало", use_container_width=True, on_click=_go_start)
 with btn_col2:
-    if st.button("⏭ Следующий кадр", type="primary", use_container_width=True):
-        if st.session_state["step_idx"] < MAX_STEPS - 1:
-            st.session_state["step_idx"] += 1
-
-frame_idx = st.session_state["step_idx"]
-cache = st.session_state["frame_cache"]
-if frame_idx in cache:
-    frame_data = cache[frame_idx]
-    from_cache = True
-else:
-    prev_f = cache.get(frame_idx - 1) if frame_idx > 0 else None
-    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params, prev_frame=prev_f)
-
-#    frame_data = compute_simulation_step(frame_idx, MAX_STEPS, params)
-    cache[frame_idx] = frame_data
-    from_cache = False
-
+    st.button("⏭ Следующий кадр", type="primary", use_container_width=True, on_click=_go_next)
 with status_col:
     source_tag = "из кэша" if from_cache else "вычислен сейчас"
     st.info(
