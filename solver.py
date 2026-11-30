@@ -175,7 +175,13 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
             em = _eval_mpbi_interaction_energy(r_vec - dr, mu_p, Q_p, mu_e, medium, scenario)
             grad_E[axis] = (ep - em) / (2.0 * eps_r)
 
-        f_total = -grad_E - damp * ve
+#        f_total = -grad_E - damp * ve
+        B_at_e = eval_total_far_field_B(
+            re[None, :], rp, mu_p, Q_p, re + 1e6 * np.ones(3), mu_e
+        )[0]
+        f_lorentz = 1.4e8 * np.cross(ve, B_at_e)
+        f_total = -grad_E + f_lorentz - damp * ve
+
 
         ve = ve + dt * f_total
         vp = vp - dt * (f_total / mr)
