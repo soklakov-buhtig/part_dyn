@@ -187,7 +187,8 @@ with col_traj:
         + (rey[frame_idx] - rpy[frame_idx]) ** 2
         + (rez[frame_idx] - rpz[frame_idx]) ** 2
     ))
-    lim_t = max(dist_now * 4.0, 10.0)
+#    lim_t = max(dist_now * 4.0, 10.0)
+    lim_t = max(float(r_start) * 4.0, float(r2_fm) * 4.0)
 
 
     ax_len = lim_t * 0.45
