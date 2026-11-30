@@ -53,7 +53,7 @@ with st.sidebar:
     st.subheader("Part 1 (Ядро / Протон)")
     p1_type = st.selectbox(
         "Геометрия Part 1",
-        ["Протон: 3D-трилистник (ppm)", "Протон: 3 тора Борромео (ppm)"],
+        ["Протон: 3 тора Борромео (ppm)", "Протон: 3D-трилистник (ppm)"],
     )
     r1_fm = st.number_input("Радиус R₁ (фм)", value=0.841, min_value=0.08, max_value=10.0, step=0.05, format="%.3f")
 
