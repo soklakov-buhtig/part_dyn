@@ -37,9 +37,11 @@ def make_soliton_fig(x, y, z, u, lim, title_str, colorscale="Turbo"):
     fig.update_layout(
         template="plotly_dark",
         title=dict(text=title_str, font=dict(size=13), x=0.02, y=0.95),
-        margin=dict(l=0, r=0, t=28, b=0),
+        margin=dict(l=10, r=10, t=28, b=15),
+#        margin=dict(l=0, r=0, t=28, b=0),
         uirevision="soliton_cam",
-        height=245,
+        height=360,
+
         scene=dict(
             uirevision=str(config_sig),
             xaxis=dict(range=[-lim, lim], title="X (fm)"),
@@ -140,7 +142,7 @@ else:
 
 
 # ==================== ЖИВЫЕ 3D-ОКНА ЭВОЛЮЦИИ ====================
-col_p1, col_mid, col_p2 = st.columns([1.0, 0.55, 1.0], gap="medium")
+col_p1, col_mid, col_p2 = st.columns([1.0, 0.34, 1.0], gap="medium")
 with col_p1:
     xpt, ypt, zpt, upt = frame_data["p1"]
     st.plotly_chart(
