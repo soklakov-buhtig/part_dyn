@@ -55,34 +55,6 @@ def step_mpbi_wave(psi, dpsi, grid, medium=None, ext_coupling=0.0, n_substeps=5)
 
 
 
-def compute_field_observables(psi, grid):
-    """Вычисляет интегральную плотность и магнитно-вихревой дипольный момент из 3D-поля."""
-    X, Y, Z, dx = grid["X"], grid["Y"], grid["Z"], grid["dx"]
-    u = np.abs(psi) ** 2
-    norm = float(np.sum(u)) * (dx ** 3)
-    if norm <= 1e-12:
-        return 1.0, np.array([0.0, 0.0, 1.0])
-
-    # Плотность фазового тока J = Im(psi* grad(psi))
-    gx = (np.roll(psi, -1, 0) - np.roll(psi, 1, 0)) / (2.0 * dx)
-    gy = (np.roll(psi, -1, 1) - np.roll(psi, 1, 1)) / (2.0 * dx)
-    gz = (np.roll(psi, -1, 2) - np.roll(psi, 1, 2)) / (2.0 * dx)
-
-    jx = np.imag(np.conj(psi) * gx)
-    jy = np.imag(np.conj(psi) * gy)
-    jz = np.imag(np.conj(psi) * gz)
-
-    # Магнитный дипольный момент mu = 0.5 * integral (r x J) dV
-    mx = 0.5 * float(np.sum(Y * jz - Z * jy)) * (dx ** 3) / norm
-    my = 0.5 * float(np.sum(Z * jx - X * jz)) * (dx ** 3) / norm
-    mz = 0.5 * float(np.sum(X * jy - Y * jx)) * (dx ** 3) / norm
-    mu = np.array([mx, my, mz], dtype=float)
-    mu_norm = float(np.linalg.norm(mu))
-    if mu_norm > 1e-9:
-        mu = mu / mu_norm
-    else:
-        mu = np.array([0.0, 0.0, 1.0])
-    return norm, mu
 
 
 def init_trajectory_state(scenario, r_start_fm, theta_deg, v0_c):
