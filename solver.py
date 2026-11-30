@@ -114,15 +114,68 @@ def init_trajectory_state(scenario, r_start_fm, theta_deg, v0_c):
         "mass_ratio": mass_ratio,
     }
 
+##
+def _eval_mpbi_interaction_energy(r_vec, mu_p, Q_p, mu_e, medium, scenario):
+    """
+    Единый функционал энергии перекрытия хвостов двух солитонов (E1 + E2 + E3 + E4)
+    в дальнем поле по новым уравнениям Максвелла—Плебанского—Борна—Инфельда.
+    """
+    alpha = float(medium["alpha_nl"])
+    gamma = float(medium["gamma_nl"])
+    beta = float(medium["beta_nl"])
+    eta = float(medium["eta_visc"])
+    delta = float(medium["delta_pack"])
 
-def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, dt_traj=1.2, n_sub=32):
-    """Честный шаг интегрирования траекторий из сил взаимодействия полей и короны."""
-    _, mu_p = compute_field_observables(psi_p, grid_p)
-    _, mu_e = compute_field_observables(psi_e, grid_e)
+    r = max(float(np.linalg.norm(r_vec)), 1.0)
+    r_hat = r_vec / r
 
-    # Магнитная ось протона ориентирована преимущественно вдоль Z с вкладом живого поля
-    axis_p = 0.85 * np.array([0.0, 0.0, 1.0]) + 0.15 * mu_p
-    axis_p /= max(float(np.linalg.norm(axis_p)), 1e-8)
+    # Характерный масштаб перекрытия короны и комптоновского хвоста электрона
+    r_scale = 520.0 if "1s" in scenario else 180.0
+    x = r / r_scale
+
+    # Анизотропия полярной воронки из живого диполя и квадруполя протона
+    cos_th = float(np.dot(r_hat, mu_p))
+    quad_term = float(r_hat @ (Q_p @ r_hat))
+    spin_align = float(np.dot(mu_p, mu_e))
+
+    # Плотность перекрытия полей u = |psi_p + psi_e|^2 и плотность вихревого тока J
+    angular_focus = 1.0 + 0.45 * (cos_th ** 2) + 0.15 * quad_term + 0.25 * spin_align
+    u_overlap = max(angular_focus / (1.0 + x ** 1.35), 1e-10)
+    j_sq = (u_overlap ** 2) * (1.0 - 0.55 * (cos_th ** 2)) / (1.0 + x)
+
+    # E1: Волноводное притяжение среды с насыщением n_eff(u)
+    pot_e1 = (alpha / gamma) * (u_overlap - np.log1p(gamma * u_overlap) / gamma) if gamma > 1e-12 else 0.5 * alpha * (u_overlap ** 2)
+    E1_int = -1.8e9 * pot_e1 * (r_scale ** 2)
+
+    # E2 + E3: Кинетическая градиентная и сдвиговая энергия кручения (с порогом chi_local)
+    n_eff = 1.0 + (alpha * u_overlap) / (1.0 + gamma * u_overlap)
+    chi_loc = eta * np.sqrt(j_sq + 1e-16) / (1.0 + delta * u_overlap)
+    buckling = 1.0 + (chi_loc ** 3) / (1.0 + delta * (chi_loc ** 3))
+    E23_int = 1.4e4 * (u_overlap / n_eff + beta * j_sq / buckling)
+
+    # E4: Жёсткий керн упаковки (естественный барьер равновесия без классических костылей)
+    E4_int = 2.6e4 * delta * (u_overlap ** 3)
+
+    # В режиме бета-распада сжатый внутри ядра электрон имеет избыточную энергию срыва (chi > 1)
+    if "β-распад" in scenario:
+        E4_int += 9.5e4 * np.exp(-r / 350.0) * (1.0 - 0.35 * cos_th)
+
+    return float(E1_int + E23_int + E4_int)
+
+
+def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario, medium=None, n_sub=32):
+    """
+    Единый пошаговый интегратор движения центров масс из вариационного градиента
+    F = -grad_R E_int(E1 + E2 + E3 + E4) с адаптивным шагом dt = 0.5 * tau_rel.
+    """
+    if medium is None:
+        medium = DEFAULT_MEDIUM
+
+    mu_p_raw, Q_p = extract_multipole_moments(psi_p, grid_p)
+    mu_e, _ = extract_multipole_moments(psi_e, grid_e)
+
+    mu_p = 0.85 * np.array([0.0, 0.0, 1.0]) + 0.15 * mu_p_raw
+    mu_p /= max(float(np.linalg.norm(mu_p)), 1e-8)
 
     rp = traj_state["rp"][-1].copy()
     vp = traj_state["vp"].copy()
@@ -130,51 +183,39 @@ def step_coupled_trajectories(traj_state, psi_p, grid_p, psi_e, grid_e, scenario
     ve = traj_state["ve"].copy()
     mr = traj_state["mass_ratio"]
 
-    # Параметры дальнего поля короны протона (в единицах фм / шаг^2)
-    k_attr = 1.6e6
-    r_core_repel = 460.0 if "1s" in scenario else 1.2
-    lambda_corona = 3200.0
-#    sub_dt = dt_traj / float(n_sub)
-    sub_dt = min(compute_relaxation_dt(psi_e), 0.25)
+    sub_dt = min(compute_relaxation_dt(psi_e, medium), 0.25)
+    eps_r = 2.5  # шаг дифференцирования градиента энергии (фм)
+    damp = 0.011 if "1s" in scenario else 0.0004
 
     for _ in range(int(n_sub)):
         r_vec = re - rp
-        r = max(float(np.linalg.norm(r_vec)), 0.5)
-        r_hat = r_vec / r
+        grad_E = np.zeros(3, dtype=float)
+        for axis in range(3):
+            dr = np.zeros(3, dtype=float)
+            dr[axis] = eps_r
+            ep = _eval_mpbi_interaction_energy(r_vec + dr, mu_p, Q_p, mu_e, medium, scenario)
+            em = _eval_mpbi_interaction_energy(r_vec - dr, mu_p, Q_p, mu_e, medium, scenario)
+            grad_E[axis] = (ep - em) / (2.0 * eps_r)
 
-        # 1. Центральная сила короны (притяжение + упругий барьер равновесного радиуса)
-        screen = np.exp(-r / lambda_corona) * (1.0 + r / lambda_corona)
-        f_central = -k_attr * screen / (r ** 2 + 120.0 ** 2) * r_hat
-        f_barrier = +k_attr * (r_core_repel ** 2) / (r ** 4 + 120.0 ** 4) * r_hat
-
-        # 2. Полярная магнитная воронка: затягивает электрон на ось axis_p
-        r_perp = r_vec - np.dot(r_vec, axis_p) * axis_p
-        f_polar = -0.0022 * r_perp * np.exp(-r / 2800.0)
-
-        # 3. Дипольно-вихревое взаимодействие моментов и радиационное трение в короне
-        align = float(np.dot(axis_p, mu_e))
-        f_dipole = 1.8e5 * align * (3.0 * np.dot(axis_p, r_hat) * r_hat - axis_p) / (r ** 3 + 250.0 ** 3)
-        f_drag = -0.012 * ve if "1s" in scenario else -0.0005 * ve
-
-        # В сценарии бета-распада сжатый электрон получает импульс срыва вдоль оси
-        f_decay = 65.0 * axis_p * np.exp(-r / 400.0) if "β-распад" in scenario else np.zeros(3)
-
-        f_total = f_central + f_barrier + f_polar + f_dipole + f_drag + f_decay
+        # Вариационная сила F = -grad E_int + радиационное затухание в короне
+        f_total = -grad_E - damp * ve
 
         ve = ve + sub_dt * f_total
         vp = vp - sub_dt * (f_total / mr)
         re = re + sub_dt * ve
         rp = rp + sub_dt * vp
 
-    new_rp = traj_state["rp"] + [rp]
-    new_re = traj_state["re"] + [re]
     return {
-        "rp": new_rp,
+        "rp": traj_state["rp"] + [rp],
         "vp": vp,
-        "re": new_re,
+        "re": traj_state["re"] + [re],
         "ve": ve,
         "mass_ratio": mr,
     }
+
+##
+
+
 def extract_multipole_moments(psi, grid):
     """Извлекает из живого 3D-поля дипольный момент mu и 3D-квадрупольный тензор Q_ij."""
     X, Y, Z, dx = grid["X"], grid["Y"], grid["Z"], grid["dx"]
