@@ -158,8 +158,11 @@ with col_p1:
 
 with col_mid:
     (rpx, rpy, rpz), (rex, rey, rez) = frame_data["traj"]
-    ex, ey, ez = float(rex[frame_idx]), float(rey[frame_idx]), float(rez[frame_idx])
-    dist_r = float(np.sqrt((ex - rpx[frame_idx])**2 + (ey - rpy[frame_idx])**2 + (ez - rpz[frame_idx])**2))
+    ex, ey, ez = float(rex[-1]), float(rey[-1]), float(rez[-1])
+    dist_r = float(np.sqrt((ex - rpx[-1])**2 + (ey - rpy[-1])**2 + (ez - rpz[-1])**2))  
+#    (rpx, rpy, rpz), (rex, rey, rez) = frame_data["traj"]
+#    ex, ey, ez = float(rex[frame_idx]), float(rey[frame_idx]), float(rez[frame_idx])
+#    dist_r = float(np.sqrt((ex - rpx[frame_idx])**2 + (ey - rpy[frame_idx])**2 + (ez - rpz[frame_idx])**2))
     st.markdown("#### Координаты Part 2")
     st.metric("X₂ (фм)", f"{ex:,.1f}")
     st.metric("Y₂ (фм)", f"{ey:,.1f}")
